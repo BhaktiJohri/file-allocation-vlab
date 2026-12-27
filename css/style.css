@@ -179,6 +179,7 @@ input[type=range] { padding: 0; margin: 0; border: 0; height: 26px; accent-color
 .canvas { container-type: inline-size; }
 /* The disk picks its own column count from the room it has, on any screen. */
 .map { position: relative; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 16px 4px; margin-top: 14px; }
+.map.has-links { padding-top: 32px; }
 @container (max-width: 259px) { .map { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 @container (min-width: 600px) { .map { grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 16px 5px; } }
 .cell { position: relative; height: clamp(50px, 4.4cqw, 72px); padding: 1px 0 0; border: 1px solid #98a5b0; border-radius: 6px; font-family: var(--ui); background: #fff; color: var(--ink); font-weight: 700; font-size: .84rem; line-height: 1.2; text-align: center; overflow: hidden; }
@@ -263,7 +264,7 @@ input[type=range] { padding: 0; margin: 0; border: 0; height: 26px; accent-color
 .predicted .yes { background: var(--ok-bg); } .predicted .no { background: var(--bad-bg); }
 .worked td { font-variant-numeric: tabular-nums; }
 .worked b { white-space: nowrap; }
-textarea { resize: vertical; }
+textarea { display: block; resize: vertical; }
 #recordHead { display: none; }
 @media print {
   @page { margin: 12mm; }

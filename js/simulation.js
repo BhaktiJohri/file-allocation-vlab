@@ -403,34 +403,66 @@
     const file = frameFor(m).files.find((f) => f.name === selected);
     if (!file) return;
     const map = document.querySelector('.disk[data-method="' + m + '"] .map');
-    const box = (b) => { const c = map.children[b]; return { x: c.offsetLeft + c.offsetWidth / 2, y: c.offsetTop + c.offsetHeight / 2, w: c.offsetWidth / 2, h: c.offsetHeight / 2 }; };
     const pairs = [];
     if (m === "linked") file.data.slice(1).forEach((b, i) => pairs.push([file.data[i], b]));
     else {
       file.index.slice(1).forEach((b, i) => pairs.push([file.index[i], b]));
       file.data.forEach((b, i) => pairs.push([file.index[E.indexBlockOf(i, file, cfg)], b]));
     }
-    // Keep arrowheads clear of their target blocks and route same-row links above the cells.
-    const edge = (from, to) => {
-      const dx = to.x - from.x, dy = to.y - from.y;
-      const t = Math.min(dx ? from.w / Math.abs(dx) : Infinity, dy ? from.h / Math.abs(dy) : Infinity);
-      return [from.x + dx * t, from.y + dy * t];
+    if (!pairs.length) return;
+    map.classList.add("has-links");
+    map.style.paddingTop = "";
+    map.style.rowGap = "";
+    const box = (b) => {
+      const c = map.children[b], top = c.offsetTop;
+      return { x: c.offsetLeft + c.offsetWidth / 2, top, bottom: top + c.offsetHeight, w: c.offsetWidth / 2 };
     };
+    const rows = Array.from(new Set(Array.from(map.children, (c) => c.offsetTop))).sort((a, b) => a - b);
+    const rowOf = new Map(Array.from(map.children, (c) => [Number(c.dataset.block), rows.indexOf(c.offsetTop)]));
+    const laneCounts = new Map();
+    pairs.forEach(([a, b]) => {
+      const row = rowOf.get(a);
+      if (row === rowOf.get(b)) laneCounts.set(row, (laneCounts.get(row) || 0) + 1);
+    });
+    const band = (count) => Math.min(240, Math.max(24, 18 + count * 5));
+    map.style.paddingTop = band(laneCounts.get(0) || 0) + "px";
+    const baseRowGap = parseFloat(getComputedStyle(map).rowGap) || 16;
+    map.style.rowGap = Math.max(baseRowGap, ...Array.from(laneCounts.entries()).filter(([row]) => row > 0).map(([, count]) => band(count))) + "px";
+    const sourceCount = new Map(), targetCount = new Map(), sourceAt = new Map(), targetAt = new Map();
+    pairs.forEach(([a, b]) => {
+      sourceCount.set(a, (sourceCount.get(a) || 0) + 1);
+      targetCount.set(b, (targetCount.get(b) || 0) + 1);
+    });
+    const slot = (count, index, width) => count < 2 ? 0 : ((index / (count - 1)) - .5) * Math.min(width * 1.2, 36);
+    const rowGap = parseFloat(getComputedStyle(map).rowGap) || 16;
+    const laneAt = new Map();
     const paths = pairs.map(([a, b]) => {
       const p = box(a), q = box(b);
-      if (p.y === q.y) {
-        const startY = p.y - p.h, endY = q.y - q.h - 5;
-        const lift = Math.max(26, p.h * 0.65);
-        const arcY = Math.min(startY, endY) - lift;
-        return "M" + p.x + " " + startY + " C" + p.x + " " + arcY + " " + q.x + " " + arcY + " " + q.x + " " + endY;
+      const sourceIndex = sourceAt.get(a) || 0, targetIndex = targetAt.get(b) || 0;
+      sourceAt.set(a, sourceIndex + 1); targetAt.set(b, targetIndex + 1);
+      const startX = p.x + slot(sourceCount.get(a), sourceIndex, p.w * 2);
+      const endX = q.x + slot(targetCount.get(b), targetIndex, q.w * 2);
+      const sourceRow = rowOf.get(a), targetRow = rowOf.get(b);
+      if (sourceRow === targetRow) {
+        const laneIndex = laneAt.get(sourceRow) || 0;
+        laneAt.set(sourceRow, laneIndex + 1);
+        const count = laneCounts.get(sourceRow), available = sourceRow === 0 ? p.top : rowGap;
+        const spacing = count < 2 ? 0 : (available - 18) / (count - 1);
+        const arcY = p.top - 10 - laneIndex * spacing;
+        return "M" + startX + " " + p.top + " C" + startX + " " + arcY + " " + endX + " " + arcY + " " + endX + " " + (q.top - 8);
       }
-      const [x1, y1] = edge(p, q), [edgeX, edgeY] = edge(q, p);
-      const length = Math.hypot(q.x - p.x, q.y - p.y) || 1, gap = 5;
-      const x2 = edgeX - (q.x - p.x) / length * gap, y2 = edgeY - (q.y - p.y) / length * gap;
-      return "M" + x1 + " " + y1 + " L" + x2 + " " + y2;
+      const downward = targetRow > sourceRow;
+      const startY = downward ? p.bottom : p.top;
+      const sourceLaneY = startY + (downward ? 1 : -1) * (rowGap / 2 - 2);
+      const targetY = downward ? q.top : q.bottom;
+      const targetLaneY = targetY - (downward ? 1 : -1) * (rowGap / 2 + 2);
+      const endY = targetY - (downward ? 1 : -1) * 6;
+      const sideX = map.clientWidth + 4;
+      return "M" + startX + " " + startY + " L" + startX + " " + sourceLaneY + " L" + sideX + " " + sourceLaneY +
+        " L" + sideX + " " + targetLaneY + " L" + endX + " " + targetLaneY + " L" + endX + " " + endY;
     });
-    map.insertAdjacentHTML("beforeend", '<svg aria-hidden="true"><defs><marker id="tip-' + m + '" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="#b84a00"/></marker></defs>' +
-      paths.map((d) => '<path d="' + d + '" fill="none" stroke="#b84a00" stroke-width="1.6" opacity=".75" marker-end="url(#tip-' + m + ')"/>').join("") + "</svg>");
+    map.insertAdjacentHTML("beforeend", '<svg aria-hidden="true"><defs><marker id="tip-' + m + '" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="#b84a00"/></marker></defs>' +
+      paths.map((d) => '<path d="' + d + '" fill="none" stroke="#b84a00" stroke-width="1.8" opacity=".8" marker-end="url(#tip-' + m + ')"/>').join("") + "</svg>");
   }
 
   function renderInspect() {
