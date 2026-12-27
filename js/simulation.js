@@ -34,6 +34,8 @@
   const stepCount = () => (current < 0 ? 0 : Math.max(...shown().map((m) => history[current].results[m].steps.length)));
   const atEnd = () => stepAt >= stepCount() - 1;
   const num = (n) => n.toLocaleString("en-IN");
+  const plainWhole = (value) => /^\d+$/.test(String(value).trim());
+  const plainNumber = (value) => plainWhole(value) ? Number(value) : NaN;
 
   // Each file on the disks gets its own look: 8 colours, then the same colours
   // striped, then dotted. A look is reused only after its file has been deleted.
@@ -580,20 +582,25 @@
   $("config").addEventListener("submit", (e) => {
     e.preventDefault();
     const f = e.target;
+    const blocks = plainNumber(f.blocks.value);
+    if (!Number.isInteger(blocks) || blocks < 8 || blocks > 128)
+      return error("Enter a whole number of blocks from 8 to 128.");
     remember();
-    cfg = { blocks: Number(f.blocks.value), blockSize: Number(f.blockSize.value), pointerSize: Number(f.pointerSize.value), fit: f.fit.value, placement: f.placement.value, linkedPointers: f.linkedPointers.value, indexCached: f.indexCached.value === "true" };
+    cfg = { blocks, blockSize: Number(f.blockSize.value), pointerSize: Number(f.pointerSize.value), fit: f.fit.value, placement: f.placement.value, linkedPointers: f.linkedPointers.value, indexCached: f.indexCached.value === "true" };
     const keep = selected;
     runWorkload(history.map((h) => h.op)); // same workload, new settings
     selected = keep; render(); save();
   });
   $("create").addEventListener("submit", (e) => {
     e.preventDefault();
-    const f = e.target, name = f.elements.name.value.trim(), size = Number(f.size.value);
+    const f = e.target, name = f.elements.name.value.trim(), size = plainNumber(f.size.value);
     if (!E.validName(name)) return error("Use 1 to 6 letters or digits for the file name.");
+    if (!E.validSize(size)) return error("Enter a whole size from 1 to 1000000 bytes.");
     if (E.METHODS.every((m) => stateAfter(history.length - 1, m).files.some((x) => x.name === name))) return error("File " + name + " already exists. Use another name or delete it first.");
     const op = { type: "create", name, size };
     if (f.at.value !== "") {
-      op.at = Number(f.at.value);
+      op.at = plainNumber(f.at.value);
+      if (!Number.isInteger(op.at) || op.at < 0) return error("Enter a whole block number, or leave it empty.");
       if (op.at >= cfg.blocks) return error("Choose a block from 0 to " + (cfg.blocks - 1) + ", or leave it empty.");
     }
     error(); request(op);
@@ -607,13 +614,13 @@
     const op = { type };
     if (type !== "compact") op.name = $("file").value;
     if (type === "read") {
-      const raw = $("existing").offset.value, max = Math.max(...E.METHODS.map((m) => (stateAfter(history.length - 1, m).files.find((x) => x.name === op.name) || { size: 0 }).size));
-      op.offset = Number(raw);
-      if (raw === "" || !Number.isInteger(op.offset) || op.offset < 0 || op.offset >= max) return error("Enter a byte offset from 0 to " + (max - 1) + ".");
+      const raw = $("existing").offset.value.trim(), max = Math.max(...E.METHODS.map((m) => (stateAfter(history.length - 1, m).files.find((x) => x.name === op.name) || { size: 0 }).size));
+      op.offset = plainNumber(raw);
+      if (!plainWhole(raw) || !Number.isInteger(op.offset) || op.offset < 0 || op.offset >= max) return error("Enter a whole byte offset from 0 to " + (max - 1) + ".");
     }
     if (type === "append") {
-      op.size = Number($("existing").grow.value);
-      if (!E.validSize(op.size)) return error("Enter how many bytes to add, from 1 to 1000000.");
+      op.size = plainNumber($("existing").grow.value);
+      if (!E.validSize(op.size)) return error("Enter a whole number of bytes to add, from 1 to 1000000.");
     }
     error(); request(op);
   });
