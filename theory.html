@@ -14,25 +14,30 @@
 <h1>Theory</h1>
 <p>A disk is divided into fixed-size <b>blocks</b>. The file system must decide which blocks each file gets and how to find them again. The directory maps each file name to that information. Three basic methods are used.</p>
 <p>In the formulas, <i>S</i> is the file size in bytes, <i>B</i> the block size, <i>P</i> the size of a block pointer, and <i>i</i> the logical block number inside the file, counted from 0.</p>
+<p class="learn-more"><b>Learn more:</b> <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/file-intro.pdf" target="_blank" rel="noopener">OSTEP, “Files and Directories” (free chapter)</a> introduces files, directories, and file-system interfaces.</p>
 
 <h2>1. Contiguous allocation</h2>
 <p>Each file occupies consecutive blocks. The directory stores the <b>start</b> block and the <b>length</b>.</p>
 <div class="strip" role="img" aria-label="Blocks 2 to 5 hold file A blocks 0 to 3 in order"><span><small>0</small></span><span><small>1</small></span><span class="f"><small>2</small>A:0</span><span class="f"><small>3</small>A:1</span><span class="f"><small>4</small>A:2</span><span class="f"><small>5</small>A:3</span><span><small>6</small></span><span><small>7</small></span></div>
 <p>Physical block = start + <i>i</i>, so any block is reached directly. Deleting files leaves holes. A new file fits only if one hole is long enough, and the hole is picked by <b>first fit</b> (lowest-numbered), <b>best fit</b> (smallest that fits) or <b>worst fit</b> (largest). <b>Compaction</b> joins the holes by moving files, which costs many accesses.</p>
+<p class="learn-more"><b>Learn more:</b> <a href="https://ebooks.inflibnet.ac.in/csp3/chapter/file-allocation-methods/" target="_blank" rel="noopener">INFLIBNET, “File Allocation Methods”</a> explains contiguous allocation, placement policies, fragmentation, and compaction.</p>
 
 <h2>2. Linked allocation</h2>
 <p>A file is a chain of blocks anywhere on the disk. The directory stores the start block, and each block keeps a pointer to the next one. The last pointer is &minus;1.</p>
 <div class="strip" role="img" aria-label="File A starts at block 1, then goes to 6, then 3, then ends"><span><small>0</small></span><span class="f"><small>1</small>A:0<br>&rarr;6</span><span><small>2</small></span><span class="f"><small>3</small>A:2<br>&minus;1</span><span><small>4</small></span><span><small>5</small></span><span class="f"><small>6</small>A:1<br>&rarr;3</span><span><small>7</small></span></div>
 <p>Any free block can be used, so there is no external fragmentation. The pointer takes space in every block, leaving <i>B</i> &minus; <i>P</i> bytes for data. To reach block <i>i</i>, every earlier block must be read first. </p>
 <p>A <b>file allocation table (FAT)</b> moves all the links into one table with an entry for every block on the disk. With the table in memory, a random read takes 1 access and blocks hold only data. The cost is N &times; <i>P</i> bytes for a disk of N blocks, however few files it holds. The simulator can use either form.</p>
+<p class="learn-more"><b>Learn more:</b> <a href="https://ebooks.inflibnet.ac.in/csp3/chapter/file-allocation-methods/" target="_blank" rel="noopener">INFLIBNET, “File Allocation Methods”</a> covers linked allocation and the FAT variation.</p>
 
 <h2>3. Indexed allocation</h2>
 <p>Each file has an <b>index block</b> that lists its data blocks in order. The directory stores the index block number.</p>
 <div class="strip" role="img" aria-label="Index block 4 lists blocks 1, 6 and 3 of file A"><span><small>0</small></span><span class="f"><small>1</small>A:0</span><span><small>2</small></span><span class="f"><small>3</small>A:2</span><span class="x"><small>4</small>1, 6, 3</span><span><small>5</small></span><span class="f"><small>6</small>A:1</span><span><small>7</small></span></div>
 <p>There is no external fragmentation, and random access needs only the index and the data block. The cost is at least one whole extra block per file. One index block holds <i>E</i> = <i>B</i> / <i>P</i> pointers. Larger files use <b>chained index blocks</b>: each one except the last spends one entry to point to the next.</p>
+<p class="learn-more"><b>Learn more:</b> <a href="https://ebooks.inflibnet.ac.in/csp3/chapter/file-allocation-methods/" target="_blank" rel="noopener">INFLIBNET, “File Allocation Methods”</a> explains index blocks, direct access, and their storage cost.</p>
 
 <h2>4. Growing a file</h2>
 <p>A linked or indexed file grows by taking any free block. A contiguous file can grow only into the blocks right after it. If they are taken, the whole file must be copied to a larger hole, or the request fails.</p>
+<p class="learn-more"><b>Learn more:</b> <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/file-implementation.pdf" target="_blank" rel="noopener">OSTEP, “File System Implementation” (free chapter)</a> explores file data structures and how file systems organize storage.</p>
 
 <h2>5. In real file systems</h2>
 <ul>
@@ -41,6 +46,7 @@
 <li><b>ext4</b> stores <b>extents</b>, which are contiguous runs described by a start and a length, listed in an index.</li>
 <li><b>ISO 9660</b> (CD-ROM) stores files contiguously, which suits a disc that never changes.</li>
 </ul>
+<p class="learn-more"><b>Learn more:</b> <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/file-implementation.pdf" target="_blank" rel="noopener">OSTEP, “File System Implementation”</a> discusses inodes and block mapping; <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/file-ffs.pdf" target="_blank" rel="noopener">“Fast File System”</a> explores a practical Unix file-system design.</p>
 
 <h2>6. Fragmentation and overhead</h2>
 <ul>
@@ -48,6 +54,7 @@
 <li><b>External fragmentation:</b> free blocks that cannot be used because they are not next to each other. This lab measures it for contiguous allocation as 1 &minus; (largest hole / total free blocks).</li>
 <li><b>Storage overhead:</b> bytes spent on pointers or index blocks instead of file data.</li>
 </ul>
+<p class="learn-more"><b>Learn more:</b> <a href="https://ebooks.inflibnet.ac.in/csp3/chapter/file-allocation-methods/" target="_blank" rel="noopener">INFLIBNET, “File Allocation Methods”</a> discusses fragmentation and allocation trade-offs.</p>
 
 <h2>7. Formulas used in this lab</h2>
 <div class="scroll"><table>
@@ -60,6 +67,7 @@
 <tr><th scope="row">Sequential read of the whole file</th><td>n</td><td>n</td><td>n + k</td></tr>
 <tr><th scope="row">Random read of logical block <i>i</i></th><td>1</td><td>i + 1</td><td>2 with one index block; j + 2 when the pointer is in index block j (from 0)</td></tr>
 </tbody></table></div>
+<p class="learn-more"><b>Learn more:</b> <a href="https://ebooks.inflibnet.ac.in/csp3/chapter/file-allocation-methods/" target="_blank" rel="noopener">INFLIBNET, “File Allocation Methods”</a> provides a textbook treatment of the three allocation strategies. The exact formulas above use this lab’s stated model.</p>
 
 <h2>8. Assumptions for counting accesses</h2>
 <ol>
@@ -77,6 +85,7 @@
 <tr><th scope="row">Delete</th><td>0</td><td>n &minus; 1 reads to follow the chain</td><td>k reads</td></tr>
 </tbody></table></div></li>
 </ol>
+<p class="learn-more"><b>Learn more:</b> OSTEP’s free chapters on <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/file-intro.pdf" target="_blank" rel="noopener">Files and Directories</a> and <a href="https://pages.cs.wisc.edu/~remzi/OSTEP/file-implementation.pdf" target="_blank" rel="noopener">File System Implementation</a> discuss file-system operations and metadata. Their detailed costs differ from this simulator’s simplified access-counting assumptions.</p>
 </main>
 <script src="js/layout.js"></script>
 

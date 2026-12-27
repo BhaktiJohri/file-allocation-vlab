@@ -49,6 +49,7 @@ h3 { font: 700 18px/1.35 var(--body); color: #333; margin: 20px 0 6px; }
 .foot .footer-credit { display: block; padding: 2px 24px 10px; text-align: center; color: #cfcfcf; background: #212121; }
 .foot a { color: #9fd0f2; }
 .next { margin-top: 32px; }
+.learn-more { margin: 8px 0 22px; padding: 7px 12px; border-left: 3px solid #b8d5e7; background: #f7fbfe; font-size: .92em; }
 .contributor-table { margin: 20px 0 24px; }
 .contributor-table th { background: #eaf4fb; color: #24557a; }
 .contributor-table td, .contributor-table th { padding: 10px 12px; vertical-align: top; }
