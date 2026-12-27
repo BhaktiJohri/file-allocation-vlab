@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Procedure | File Allocation Methods</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23475fd9'/%3E%3Cpath fill='none' stroke='%23fff' stroke-width='2' d='M5 6h5v5H5zM14 6h5v5h-5zM5 14h14v4H5z'/%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Raleway:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<main id="main" class="text" data-page="procedure.html">
+<h1>Procedure</h1>
+<p>Every operation you run is applied to three separate disks at once, one for each method, so they always face the same workload.</p>
+
+<h2>Using the simulator</h2>
+<ol>
+<li>Open <b>Disk settings</b>, choose the number of blocks, block size and pointer size, then press <b>Apply</b>.</li>
+<li>Under <b>Create file</b>, enter a name and a size in bytes. The preview shows the blocks each method will need. To place the file yourself, enter a start block (an index block for indexed allocation).</li>
+<li>Tick <b>Predict results</b> to be asked for your answer before every operation runs. Your answers are then marked.</li>
+<li>Press <b>Create</b>. Each step plays on the disk map. Use <b>Pause</b>, <b>Back</b> and <b>Next</b> to go one step at a time.</li>
+<li>Click any block to see which bytes it holds and where its pointer leads. Clicking also selects that file and draws its links.</li>
+<li>Or work directly on the disk: click or tap a free block to create the file there, or a used block to read, grow or delete its file. You can also drag the new file onto a block.</li>
+<li>Move the size slider to see where the new file would go, and the byte slider to see which block holds a byte.</li>
+<li>Tick <b>Trace reads yourself</b>, then read a file. Click the blocks in the order the file system must read them.</li>
+<li>Use <b>Read all</b>, <b>Read byte</b>, <b>Grow</b> and <b>Delete</b> in the same way.</li>
+<li>Switch between one method and <b>Compare all</b> at any time. The comparison table below the disk covers all three.</li>
+<li>Read <b>Worked calculation</b> to see each formula with the selected file’s numbers in it.</li>
+<li>Click any line in <b>Operation history</b> to look at that moment again. <b>Undo</b> reverses any change, including clearing the disks. Your work is kept in this browser if you refresh the page.</li>
+</ol>
+
+<h2>Experiment 1: Allocation and access</h2>
+<ol>
+<li><a href="simulation.html?load=tc1">Load test case 1</a>. It creates files A (2048 bytes) and B (1300 bytes), then reads A.</li>
+<li>Note why linked allocation needs 5 blocks for A while contiguous needs 4.</li>
+<li>In the history, open <code>read A 1800</code> and step through it under each method. Record the accesses.</li>
+</ol>
+
+<h2>Experiment 2: External fragmentation</h2>
+<ol>
+<li><a href="simulation.html?load=tc2">Load test case 2</a>. Eight operations create and delete files on a 20-block disk.</li>
+<li>Find which method rejects E and which rejects F. Read the reason given for each.</li>
+<li>Press <b>Compact</b>, then create F with 2000 bytes again. Note the cost of compaction.</li>
+</ol>
+
+<h2>Experiment 3: Large files and small blocks</h2>
+<ol>
+<li><a href="simulation.html?load=tc3">Load test case 3</a>. With 32-byte blocks, one index block is not enough.</li>
+<li>Select the Indexed view and find the three chained index blocks.</li>
+<li>Read bytes 0, 200 and 499 of A. Note how the linked count grows while the others hardly change.</li>
+</ol>
+
+<h2>Experiment 4: Choosing a hole</h2>
+<ol>
+<li><a href="simulation.html?load=tc4">Load test case 4</a> and note where first fit puts E.</li>
+<li>Change the hole choice to best fit, then worst fit. Press <b>Apply</b> each time: the same workload runs again.</li>
+</ol>
+
+<h2>Experiment 5: Growing files</h2>
+<ol>
+<li><a href="simulation.html?load=tc5">Load test case 5</a> and open <code>append A 1000</code> in the history.</li>
+<li>Under Contiguous, note why A must move and what the move costs. Under Linked and Indexed, nothing moves, but pointers or index blocks must still be updated. Compare the extra accesses.</li>
+</ol>
+
+<h2>Experiment 6: Trends</h2>
+<ol>
+<li>Open the <a href="analysis.html">Analysis</a> page. Change the block size and see how each curve moves.</li>
+<li>In the ageing test, raise the target fill from 60% to 90% and note which method starts failing first.</li>
+</ol>
+
+<h2>Experiment 7: Links in a FAT</h2>
+<ol>
+<li><a href="simulation.html?load=tc1">Load test case 1</a> and note the linked accesses for <code>read A 1800</code>.</li>
+<li>Set <b>Linked pointers kept in</b> to FAT in memory and press <b>Apply</b>. Compare the accesses, the blocks used and the overhead.</li>
+</ol>
+
+<h2>Lab record</h2>
+<p>Under <b>Save or share your work</b>, fill in your name, roll number and observation, then print the record or save it as a PDF.</p>
+
+<h2>Observation table</h2>
+<p>Copy this table and fill it in from the comparison table.</p>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Experiment</th><th scope="col">Method</th><th scope="col">Blocks used</th><th scope="col">Failed requests</th><th scope="col">Accesses</th><th scope="col">Overhead (bytes)</th><th scope="col">Fragmentation</th></tr></thead>
+<tbody><tr><td>1</td><td>Contiguous</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>1</td><td>Linked</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td>1</td><td>Indexed</td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table></div>
+</main>
+<script src="js/layout.js"></script>
+
+</body>
+</html>

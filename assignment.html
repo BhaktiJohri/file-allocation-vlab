@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assignment | File Allocation Methods</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23475fd9'/%3E%3Cpath fill='none' stroke='%23fff' stroke-width='2' d='M5 6h5v5H5zM14 6h5v5h-5zM5 14h14v4H5z'/%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Raleway:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<main id="main" class="text" data-page="assignment.html">
+<h1>Assignment</h1>
+<p>Solve these on paper first, then check each one in the <a href="simulation.html">simulation</a>. Nothing is cached except the directory unless the question says so.</p>
+<h2>Questions</h2>
+<ol>
+<li>Blocks are 512 bytes and pointers 4 bytes. How many blocks does a 5000-byte file need with each method, index blocks included?</li>
+<li>For the file in question 1, how many accesses does each method need to read byte 4500?</li>
+<li>A 16-block disk receives: create A 2000, create B 1500, create C 1000, delete B, create D 2000. With contiguous first fit, where does D go? What is the external fragmentation afterwards?</li>
+<li>Blocks are 64 bytes and pointers 4 bytes. What is the largest number of data blocks that two chained index blocks can address?</li>
+<li>A disk has 1000 blocks and 4-byte pointers. How large is its FAT? How many linked data blocks must exist before pointers kept in the blocks take the same space?</li>
+<li>Give one workload that suits each method, and say why.</li>
+</ol>
+<details class="ans"><summary>Show answers</summary>
+<ol>
+<li>Contiguous: ⌈5000 / 512⌉ = 10. Linked: ⌈5000 / 508⌉ = 10. Indexed: 10 data + 1 index = 11.</li>
+<li>Contiguous 1. Linked: ⌊4500 / 508⌋ = 8, so 9. Indexed: 1 index + 1 data = 2.</li>
+<li>A takes blocks 0–3, B 4–6 and C 7–8. Deleting B leaves a hole of 3, but D needs 4, so it goes to 9–12. The free blocks are 4–6 and 13–15: 6 blocks, largest hole 3, so 1 − 3/6 = 50%.</li>
+<li>One index block has 64 / 4 = 16 entries. The first uses one entry to reach the second: 15 + 16 = 31 data blocks.</li>
+<li>1000 × 4 = 4000 bytes. Each linked data block spends 4 bytes, so all 1000 blocks would have to hold data.</li>
+<li>Contiguous: files that never change, such as a read-only disc, because any block takes one access and no holes form. Linked: files read from start to end, such as logs, because they grow easily. Indexed: files that change and are read at random, such as databases, because there is no external fragmentation and access is direct.</li>
+</ol></details>
+</main>
+<script src="js/layout.js"></script>
+
+</body>
+</html>
