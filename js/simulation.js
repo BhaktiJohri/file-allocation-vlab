@@ -410,7 +410,7 @@
       file.index.slice(1).forEach((b, i) => pairs.push([file.index[i], b]));
       file.data.forEach((b, i) => pairs.push([file.index[E.indexBlockOf(i, file, cfg)], b]));
     }
-    // Start and end each arrow at block edges so that labels stay readable.
+    // Keep arrowheads clear of their target blocks and route same-row links above the cells.
     const edge = (from, to) => {
       const dx = to.x - from.x, dy = to.y - from.y;
       const t = Math.min(dx ? from.w / Math.abs(dx) : Infinity, dy ? from.h / Math.abs(dy) : Infinity);
@@ -418,14 +418,18 @@
     };
     const paths = pairs.map(([a, b]) => {
       const p = box(a), q = box(b);
-      if (p.y === q.y && Math.abs(a - b) > 1) { // same row, not neighbours: arc over the blocks between
-        const y = p.y - p.h, top = y - 14;
-        return "M" + p.x + " " + y + " C" + p.x + " " + top + " " + q.x + " " + top + " " + q.x + " " + (y - 1);
+      if (p.y === q.y) {
+        const startY = p.y - p.h, endY = q.y - q.h - 5;
+        const lift = Math.max(26, p.h * 0.65);
+        const arcY = Math.min(startY, endY) - lift;
+        return "M" + p.x + " " + startY + " C" + p.x + " " + arcY + " " + q.x + " " + arcY + " " + q.x + " " + endY;
       }
-      const [x1, y1] = edge(p, q), [x2, y2] = edge(q, p);
+      const [x1, y1] = edge(p, q), [edgeX, edgeY] = edge(q, p);
+      const length = Math.hypot(q.x - p.x, q.y - p.y) || 1, gap = 5;
+      const x2 = edgeX - (q.x - p.x) / length * gap, y2 = edgeY - (q.y - p.y) / length * gap;
       return "M" + x1 + " " + y1 + " L" + x2 + " " + y2;
     });
-    map.insertAdjacentHTML("beforeend", '<svg aria-hidden="true"><defs><marker id="tip-' + m + '" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="#b84a00"/></marker></defs>' +
+    map.insertAdjacentHTML("beforeend", '<svg aria-hidden="true"><defs><marker id="tip-' + m + '" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="#b84a00"/></marker></defs>' +
       paths.map((d) => '<path d="' + d + '" fill="none" stroke="#b84a00" stroke-width="1.6" opacity=".75" marker-end="url(#tip-' + m + ')"/>').join("") + "</svg>");
   }
 
