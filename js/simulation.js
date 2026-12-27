@@ -433,15 +433,17 @@
       sourceCount.set(a, (sourceCount.get(a) || 0) + 1);
       targetCount.set(b, (targetCount.get(b) || 0) + 1);
     });
-    const slot = (count, index, width) => count < 2 ? 0 : ((index / (count - 1)) - .5) * Math.min(width * 1.2, 36);
+    const slot = (count, index, width) => count < 2 ? 0 : ((index / (count - 1)) - .5) * Math.min(width * .6, 36);
     const rowGap = parseFloat(getComputedStyle(map).rowGap) || 16;
     const laneAt = new Map();
     const paths = pairs.map(([a, b]) => {
       const p = box(a), q = box(b);
       const sourceIndex = sourceAt.get(a) || 0, targetIndex = targetAt.get(b) || 0;
       sourceAt.set(a, sourceIndex + 1); targetAt.set(b, targetIndex + 1);
-      const startX = p.x + slot(sourceCount.get(a), sourceIndex, p.w * 2);
-      const endX = q.x + slot(targetCount.get(b), targetIndex, q.w * 2);
+      const startShift = targetCount.has(a) ? Math.min(6, p.w * .3) : 0;
+      const endShift = sourceCount.has(b) ? -Math.min(6, q.w * .3) : 0;
+      const startX = p.x + slot(sourceCount.get(a), sourceIndex, p.w * 2) + startShift;
+      const endX = q.x + slot(targetCount.get(b), targetIndex, q.w * 2) + endShift;
       const sourceRow = rowOf.get(a), targetRow = rowOf.get(b);
       if (sourceRow === targetRow) {
         const laneIndex = laneAt.get(sourceRow) || 0;
