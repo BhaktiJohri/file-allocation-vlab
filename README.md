@@ -57,6 +57,7 @@ This compares the simulator with hand-calculated values for five test cases, the
 ## Simulator features
 
 - Create, grow, read, delete and compact files on three disks at once, one step at a time
+- Guided challenge mode with beginner, intermediate and advanced tasks, hints, points and streaks
 - Choose the hole-fitting rule, the free-block rule, or your own start block
 - Keep linked pointers in each block or in a FAT held in memory
 - Predict each result before it runs, and have the prediction marked

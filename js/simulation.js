@@ -28,6 +28,25 @@
   let past = [];           // earlier { cfg, history, selected }, for Undo
   const STORE = "file-allocation-lab";
 
+  const CHALLENGES = {
+    beginner: [
+      { caseId: "tc1", prompt: "In TC1, how many block accesses does contiguous allocation use to read byte 1800 of file A?", options: ["1", "4", "5"], answer: "1", hint: "For a contiguous file, the directory gives the start block and the block formula directly locates the requested logical block.", explanation: "Byte 1800 is in block 3 of A, but contiguous allocation calculates it in 1 access." },
+      { caseId: "tc2", prompt: "In TC2, which allocation method can still create file F after deleting B and D?", options: ["Contiguous", "Linked", "Indexed"], answer: "Linked", hint: "Linked allocation can use separate free blocks; it does not require one consecutive hole.", explanation: "Linked allocation succeeds because F can use scattered free blocks. Contiguous allocation needs a large enough hole." },
+      { caseId: "tc4", prompt: "With first fit selected in TC4, where does file E start?", options: ["Block 0", "Block 7", "Block 11"], answer: "Block 0", hint: "First fit chooses the first free hole that is large enough.", explanation: "The first sufficiently large hole begins at block 0, so E starts there under first fit." }
+    ],
+    intermediate: [
+      { caseId: "tc3", prompt: "How many block accesses does indexed allocation use to read byte 400 in TC3?", options: ["1", "3", "19"], answer: "3", hint: "When the index is on disk, read the index block and then the data block.", explanation: "With index chaining, byte 400 needs 2 index/data steps plus the final data access in this hand-counted case." },
+      { caseId: "tc4", prompt: "With best fit selected, which hole should receive file E?", options: ["Smallest sufficient hole", "Largest free hole", "First free hole"], answer: "Smallest sufficient hole", hint: "Best fit minimizes leftover space inside the selected hole.", explanation: "Best fit examines every sufficient hole and chooses the one with the smallest length.", fit: "best" },
+      { caseId: "tc5", prompt: "How many extra accesses does contiguous allocation need when file A is moved while growing?", options: ["0", "4", "8"], answer: "8", hint: "Count 2 accesses for each of A's 4 old blocks: one read and one write.", explanation: "A moves 4 blocks, so the contiguous cost is 4 reads plus 4 writes, totaling 8 accesses." }
+    ],
+    advanced: [
+      { caseId: "tc3", prompt: "How many accesses does indexed allocation use for a complete sequential read of file A in TC3?", options: ["16", "18", "19"], answer: "19", hint: "Count all 16 data blocks and the 3 chained index blocks.", explanation: "The sequential scan reads 3 index blocks and 16 data blocks, totaling 19 accesses." },
+      { caseId: "tc2", prompt: "What is the external fragmentation percentage in TC2 for contiguous allocation?", options: ["57.1%", "42.9%", "100%"], answer: "57.1%", hint: "External fragmentation is 1 minus the largest hole divided by the free space.", explanation: "With 7 free blocks and a largest hole of 3, the calculation is 1 - 3/7 = 57.1%." },
+      { caseId: "tc5", prompt: "After TC5, how many extra upkeep accesses are needed for linked allocation?", options: ["2", "4", "8"], answer: "4", hint: "Count pointer updates while growing A and B.", explanation: "In this workload, linked allocation uses 4 upkeep accesses across the growth operations." }
+    ]
+  };
+  let challenge = { level: "beginner", index: 0, score: 0, streak: 0, answer: null, checked: false, hinted: false };
+
   const shown = () => (view === "all" ? E.METHODS : [view]);
   const empty = E.newState();
   const stateAfter = (i, m) => (i < 0 ? empty : history[i].results[m].state);
@@ -572,6 +591,123 @@
   const clearMessages = () => { error(); note(); $("scriptError").textContent = ""; $("copied").textContent = ""; $("shared").textContent = ""; };
   document.querySelector("main").addEventListener("click", clearMessages, true);
   document.querySelector("main").addEventListener("input", clearMessages, true);
+
+  /* ---------- guided challenges ---------- */
+
+  function updateChallengeScore() {
+    $("challengeScore").textContent = challenge.score;
+    $("challengeStreak").textContent = challenge.streak;
+  }
+
+  function setupChallengeTask(task) {
+    openCase(task.caseId);
+    if (task.fit) {
+      cfg.fit = task.fit;
+      fillConfig();
+      const keep = selected;
+      runWorkload(history.map((h) => h.op));
+      selected = keep;
+      save();
+    }
+  }
+
+  function loadChallengeTask() {
+    const tasks = CHALLENGES[challenge.level];
+    const task = tasks[challenge.index];
+    challenge.answer = null;
+    challenge.checked = false;
+    challenge.hinted = false;
+
+    setupChallengeTask(task);
+    $("challengeBody").hidden = false;
+    $("challengeProgress").textContent = "Task " + (challenge.index + 1) + " of " + tasks.length + " - " + challenge.level[0].toUpperCase() + challenge.level.slice(1);
+    $("challengePrompt").textContent = task.prompt;
+    $("challengeOptions").innerHTML = task.options.map((option) =>
+      '<button type="button" data-challenge-answer="' + option + '">' + option + "</button>").join("");
+    $("challengeHintText").hidden = true;
+    $("challengeHintText").textContent = task.hint;
+    $("challengeFeedback").hidden = true;
+    $("challengeFeedback").className = "challenge-feedback";
+    $("challengeFeedback").textContent = "";
+    $("challengeHint").disabled = false;
+    $("challengeCheck").disabled = true;
+    $("challengeCheck").hidden = false;
+    $("challengeNext").hidden = true;
+    updateChallengeScore();
+    $("challenge").scrollIntoView({ block: "nearest" });
+  }
+
+  function finishChallenges() {
+    $("challengeProgress").textContent = "Challenge complete";
+    $("challengePrompt").textContent = "You finished the " + challenge.level + " level.";
+    $("challengeOptions").innerHTML = "";
+    $("challengeHint").disabled = true;
+    $("challengeHintText").hidden = true;
+    $("challengeCheck").hidden = true;
+    $("challengeNext").hidden = true;
+    const feedback = $("challengeFeedback");
+    feedback.hidden = false;
+    feedback.className = "challenge-feedback correct";
+    feedback.textContent = "Final score: " + challenge.score + " points. Start another level or repeat this challenge.";
+  }
+
+  $("challengeStart").addEventListener("click", () => {
+    challenge.level = $("challengeLevel").value;
+    challenge.index = 0;
+    challenge.score = 0;
+    challenge.streak = 0;
+    updateChallengeScore();
+    loadChallengeTask();
+  });
+
+  $("challengeOptions").addEventListener("click", (e) => {
+    const button = e.target.closest("[data-challenge-answer]");
+    if (!button || challenge.checked) return;
+    challenge.answer = button.dataset.challengeAnswer;
+    $("challengeOptions").querySelectorAll("button").forEach((b) => b.classList.toggle("selected", b === button));
+    $("challengeCheck").disabled = false;
+  });
+
+  $("challengeHint").addEventListener("click", () => {
+    if (challenge.hinted) return;
+    challenge.hinted = true;
+    $("challengeHintText").hidden = false;
+    $("challengeHint").disabled = true;
+  });
+
+  $("challengeCheck").addEventListener("click", () => {
+    if (!challenge.answer || challenge.checked) return;
+    const task = CHALLENGES[challenge.level][challenge.index];
+    const correct = challenge.answer === task.answer;
+    challenge.checked = true;
+    $("challengeCheck").disabled = true;
+    $("challengeNext").hidden = false;
+    $("challengeOptions").querySelectorAll("button").forEach((button) => {
+      if (button.dataset.challengeAnswer === task.answer) button.classList.add("correct");
+      if (button.dataset.challengeAnswer === challenge.answer && !correct) button.classList.add("incorrect");
+    });
+    const feedback = $("challengeFeedback");
+    feedback.hidden = false;
+    feedback.className = "challenge-feedback " + (correct ? "correct" : "incorrect");
+    if (correct) {
+      const gained = challenge.hinted ? 5 : 10;
+      challenge.score += gained;
+      challenge.streak++;
+      feedback.textContent = "Correct! +" + gained + " points. " + task.explanation;
+    } else {
+      challenge.score = Math.max(0, challenge.score - 2);
+      challenge.streak = 0;
+      feedback.textContent = "Not quite. The answer is " + task.answer + ". " + task.explanation;
+    }
+    updateChallengeScore();
+  });
+
+  $("challengeNext").addEventListener("click", () => {
+    const tasks = CHALLENGES[challenge.level];
+    challenge.index++;
+    if (challenge.index >= tasks.length) finishChallenges();
+    else loadChallengeTask();
+  });
 
   // A to Z, then AA, AB... skipping every name used so far.
   function nextName() {

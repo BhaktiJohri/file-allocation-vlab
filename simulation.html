@@ -19,6 +19,7 @@
 <li>Choose a <b>task</b> above, or build your own: <b>click or tap any block</b> on the disk to create, read, grow or delete a file there. You can also <b>drag the new file</b> onto a block.</li>
 <li>Steps play by themselves. Use the buttons, the step slider, the left and right arrow keys, or swipe the disk. <b>Undo</b> reverses any change.</li>
 <li>Test yourself: tick <b>Predict results</b> to answer before each operation, or <b>Trace reads yourself</b> to click the blocks in the order the file system reads them.</li>
+<li><b>Challenge mode</b> gives guided questions at beginner, intermediate and advanced levels with points, hints and streaks.</li>
 </ol></details>
 <details class="panel" id="setup"><summary>Disk settings <span class="wideOnly" id="setupNow"></span></summary>
 <form id="config">
@@ -35,6 +36,41 @@
 </form>
 </details>
 </div>
+
+<section class="panel challenge" id="challenge" aria-labelledby="challengeTitle">
+  <div class="challenge-head">
+    <div>
+      <h2 id="challengeTitle">Guided Challenge</h2>
+      <p>Predict, investigate, and improve your result before checking the answer.</p>
+    </div>
+    <div class="challenge-score" aria-live="polite">
+      <span><b id="challengeScore">0</b> points</span>
+      <span><b id="challengeStreak">0</b> streak</span>
+    </div>
+  </div>
+  <div class="challenge-controls">
+    <label for="challengeLevel">Learning level
+      <select id="challengeLevel">
+        <option value="beginner">Beginner</option>
+        <option value="intermediate">Intermediate</option>
+        <option value="advanced">Advanced</option>
+      </select>
+    </label>
+    <button type="button" class="main" id="challengeStart">Start challenge</button>
+  </div>
+  <div id="challengeBody" hidden>
+    <p class="challenge-progress" id="challengeProgress"></p>
+    <h3 id="challengePrompt"></h3>
+    <div class="challenge-options" id="challengeOptions"></div>
+    <div class="challenge-actions">
+      <button type="button" id="challengeHint">Use hint</button>
+      <button type="button" class="main" id="challengeCheck" disabled>Check answer</button>
+      <button type="button" id="challengeNext" hidden>Next challenge</button>
+    </div>
+    <p class="challenge-hint" id="challengeHintText" hidden></p>
+    <p class="challenge-feedback" id="challengeFeedback" role="status" hidden></p>
+  </div>
+</section>
 
 <div class="bench" id="bench">
   <section aria-label="Disk map">
