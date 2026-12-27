@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice | File Allocation Methods</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23475fd9'/%3E%3Cpath fill='none' stroke='%23fff' stroke-width='2' d='M5 6h5v5H5zM14 6h5v5h-5zM5 14h14v4H5z'/%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Raleway:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<main id="main" class="text" data-page="practice.html">
+<h1>Practice</h1>
+<p>Work each problem out on paper, then type your answers. There is no end to the problems, and every one comes with full working.</p>
+<p><label>Topic<select id="pr-topic"></select></label></p>
+<section class="panel"><p class="given" id="pr-question"></p>
+<form id="pr-form"><div class="answers">
+<label>Contiguous<input id="pr-contiguous" type="number" min="0" autocomplete="off"></label>
+<label>Linked<input id="pr-linked" type="number" min="0" autocomplete="off"></label>
+<label>Indexed<input id="pr-indexed" type="number" min="0" autocomplete="off"></label></div>
+<button class="main">Check</button> <button type="button" id="pr-show">Show working</button> <button type="button" id="pr-new">New problem</button></form>
+<p class="score" id="pr-result" role="status"></p><ul class="working" id="pr-working"></ul></section>
+<p id="pr-score"></p>
+</main>
+<script src="js/layout.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/practice.js"></script>
+
+</body>
+</html>

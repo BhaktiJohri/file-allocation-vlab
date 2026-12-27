@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Validation Tool | File Allocation Methods</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23475fd9'/%3E%3Cpath fill='none' stroke='%23fff' stroke-width='2' d='M5 6h5v5H5zM14 6h5v5h-5zM5 14h14v4H5z'/%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Raleway:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<main id="main" class="text" data-page="validation.html">
+<h1>Validation Tool</h1>
+<p>This runs the real simulator code in your browser and compares it with values worked out by hand. The last check runs 36,000 random operations and looks for any broken rule, such as one block belonging to two files.</p>
+<p><button type="button" class="main" id="runChecks">Run validation</button></p>
+<p class="score" id="checkScore" role="status"></p>
+<div id="checks"></div>
+</main>
+<script src="js/layout.js"></script>
+<script src="js/engine.js"></script>
+<script src="data/scenarios.js"></script>
+<script src="tests/checks.js"></script>
+<script src="js/validation.js"></script>
+
+</body>
+</html>

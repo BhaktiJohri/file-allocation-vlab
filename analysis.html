@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analysis | File Allocation Methods</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23475fd9'/%3E%3Cpath fill='none' stroke='%23fff' stroke-width='2' d='M5 6h5v5H5zM14 6h5v5h-5zM5 14h14v4H5z'/%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Raleway:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<main id="main" class="sim" data-page="analysis.html">
+<h1>Analysis</h1>
+<p>These charts use the same calculations as the simulator. Move a control and every chart is worked out again. Point at a chart to read exact values.</p>
+<section class="panel"><h2>Settings for the first two charts</h2><div class="sliders"><label>Block size<select id="an-block"><option>64</option><option>128</option><option selected>512</option><option>1024</option><option>4096</option></select></label><label>Pointer size<select id="an-pointer"><option>2</option><option selected>4</option><option>8</option></select></label><div><label for="an-size">File size</label><output id="an-size-out" for="an-size"></output><input type="range" id="an-size" min="1" max="128" step="1" value="40"></div></div></section>
+<section class="panel"><h2>Cost of one random read</h2><p class="finding" id="an-cost-say"></p><div class="chart" id="an-cost"></div>
+<details><summary>Show the numbers</summary><div class="scroll"><table class="num" id="an-cost-table"></table></div></details></section>
+<section class="panel"><h2>Overhead for files of different sizes</h2><p class="finding" id="an-over-say"></p><div class="chart" id="an-over"></div>
+<details><summary>Show the numbers</summary><div class="scroll"><table class="num" id="an-over-table"></table></div></details></section>
+<section class="panel"><h2>Ageing a disk</h2>
+<p>Files of random sizes are created and deleted over and over on three 128-block disks (512-byte blocks). The test keeps the total file data close to the fill you choose. The line counts create requests that failed.</p>
+<div class="sliders"><div><label for="an-fill">Target fill</label><output id="an-fill-out" for="an-fill"></output><input type="range" id="an-fill" min="50" max="95" step="5" value="85"></div><div><label for="an-ops">Operations</label><output id="an-ops-out" for="an-ops"></output><input type="range" id="an-ops" min="50" max="500" step="50" value="300"></div><div><button type="button" id="an-again">New random files</button></div></div>
+<p class="finding" id="an-age-say"></p><div class="chart" id="an-age"></div>
+<details><summary>Show the numbers</summary><div class="scroll"><table class="num" id="an-age-table"></table></div></details></section>
+</main>
+<script src="js/layout.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/analysis.js"></script>
+
+</body>
+</html>
