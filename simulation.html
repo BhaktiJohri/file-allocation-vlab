@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulation | File Allocation Methods</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23475fd9'/%3E%3Cpath fill='none' stroke='%23fff' stroke-width='2' d='M5 6h5v5H5zM14 6h5v5h-5zM5 14h14v4H5z'/%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Raleway:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<main id="main" class="sim" data-page="simulation.html">
+<h1 class="hush">Simulation</h1>
+<div class="tasks" id="tasks" role="group" aria-label="Ready-made tasks"><span>Tasks</span></div>
+<div id="recordHead"></div>
+<div class="fold">
+<details class="panel instr"><summary>Instructions</summary><ol>
+<li>Choose a <b>task</b> above, or build your own: <b>click or tap any block</b> on the disk to create, read, grow or delete a file there. You can also <b>drag the new file</b> onto a block.</li>
+<li>Steps play by themselves. Use the buttons, the step slider, the left and right arrow keys, or swipe the disk. <b>Undo</b> reverses any change.</li>
+<li>Test yourself: tick <b>Predict results</b> to answer before each operation, or <b>Trace reads yourself</b> to click the blocks in the order the file system reads them.</li>
+</ol></details>
+<details class="panel" id="setup"><summary>Disk settings <span class="wideOnly" id="setupNow"></span></summary>
+<form id="config">
+  <div class="config">
+    <label>Number of blocks (8&ndash;128)<input name="blocks" type="number" min="8" max="128" step="1" required></label>
+    <label>Block size (bytes)<select name="blockSize"></select></label>
+    <label>Pointer size (bytes)<select name="pointerSize"><option>2</option><option>4</option><option>8</option></select></label>
+    <label>Contiguous hole choice<select name="fit"><option value="first">First fit</option><option value="best">Best fit</option><option value="worst">Worst fit</option></select></label>
+    <label>Linked / indexed blocks<select name="placement"><option value="lowest">Lowest first</option><option value="scattered">Scattered</option></select></label>
+    <label>Linked pointers kept in<select name="linkedPointers"><option value="block">Each block</option><option value="fat">FAT in memory</option></select></label>
+    <label>Index block when reading<select name="indexCached"><option value="false">On disk</option><option value="true">In memory</option></select></label>
+    <div><button class="main">Apply</button></div>
+  </div>
+</form>
+</details>
+</div>
+
+<div class="bench" id="bench">
+  <section aria-label="Disk map">
+    <form class="predict" id="predict" hidden>
+      <h3 id="predictAsk" tabindex="-1"></h3>
+      <div class="answers">
+        <label>Contiguous<input id="guess-contiguous" type="number" min="0" required></label>
+        <label>Linked<input id="guess-linked" type="number" min="0" required></label>
+        <label>Indexed<input id="guess-indexed" type="number" min="0" required></label>
+      </div>
+      <button class="main">Run and check</button> <button type="button" id="predictSkip">Run without predicting</button> <button type="button" id="predictCancel">Cancel</button>
+    </form>
+    <div class="predict" id="trace" hidden>
+      <h3 id="traceAsk" tabindex="-1"></h3>
+      <p id="traceSay" role="status"></p>
+      <button type="button" id="traceShow">Show me</button> <button type="button" id="traceCancel">Cancel</button>
+    </div>
+    <div class="predicted" id="predicted" role="status"></div>
+    <div class="deck">
+    <div class="tabs" id="tabs"></div>
+    <div class="player">
+      <button type="button" id="back">Back</button>
+      <button type="button" id="play">Play</button>
+      <button type="button" id="next">Next</button>
+      <button type="button" id="end">End</button>
+      <button type="button" id="full">Full screen</button>
+      <span class="where" id="where"></span>
+      <label class="inline">Speed <select id="speed"><option value="1600">Slow</option><option value="800" selected>Normal</option><option value="300">Fast</option><option value="0">Step by step</option></select></label>
+      <input type="range" id="scrub" min="0" value="0" aria-label="Step">
+    </div>
+    </div>
+    <div class="disks" id="disks"></div>
+    <p class="inspect" id="inspect" aria-live="polite"></p>
+    <ul class="legend">
+      <li><span></span>Free</li><li><span style="background:#cfe5f7"></span>Data block (file : logical number)</li>
+      <li><span style="border:2px dashed #22303c;background:#cfe5f7"></span>Index block</li>
+      <li><span style="box-shadow:0 0 0 2px #ffcf33,0 0 0 3px #22303c"></span>Being used now</li>
+      <li><span style="box-shadow:inset 0 -4px 0 #174f79"></span>Already read</li>
+    </ul>
+  </section>
+
+  <section class="panel ops" aria-label="Operations">
+    <div class="modes">
+      <label class="inline"><input type="checkbox" id="predictOn"> Predict results</label>
+      <label class="inline"><input type="checkbox" id="traceOn"> Trace reads yourself</label>
+    </div>
+    <p class="error" id="error" role="alert"></p>
+    <p class="noted" id="note" role="status"></p>
+    <form id="create">
+      <h3>Create a file</h3>
+      <label>Name<input name="name" maxlength="6" value="A" autocomplete="off" required></label>
+      <label>Size (bytes)<input name="size" type="number" min="1" max="1000000" value="2000" required></label>
+      <label>Start block<input name="at" type="number" min="0" max="127" step="1" placeholder="Any"></label>
+      <input type="range" id="sizeSlide" class="wide" min="1" aria-label="File size">
+      <p class="preview wide" id="preview"></p>
+      <button class="main two">Create</button>
+      <span class="chip" id="chip" title="Drag onto a block"></span>
+    </form>
+    <form id="existing">
+      <h3>Use a file</h3>
+      <label class="wide">File<select name="name" id="file"></select></label>
+      <label>Byte offset<input name="offset" type="number" min="0" value="0"></label>
+      <button type="button" class="low" data-op="read">Read byte</button>
+      <button type="button" class="low" data-op="seq">Read all</button>
+      <input type="range" id="offsetSlide" class="wide" min="0" aria-label="Byte offset">
+      <p class="preview wide" id="offsetNote"></p>
+      <label>Grow by (bytes)<input name="grow" type="number" min="1" max="1000000" value="1000"></label>
+      <button type="button" class="low" data-op="append">Grow</button>
+      <button type="button" class="low" data-op="delete">Delete</button>
+    </form>
+    <form id="disk">
+      <h3>Whole disk</h3>
+      <button type="button" data-op="compact" title="Contiguous disk only: slide files together">Compact</button>
+      <button type="button" id="undo">Undo</button>
+      <button type="button" id="random">Random mix</button>
+      <button type="button" id="clear">Clear disks</button>
+    </form>
+  </section>
+</div>
+
+<section class="panel"><h2>Directory, links and index blocks</h2><div class="logic" id="logic"></div></section>
+
+<section class="panel" id="workedPanel"><h2>Worked calculation</h2><div class="scroll"><table class="worked" id="worked"></table></div></section>
+
+<section class="panel"><h2>Comparison for the same workload</h2>
+  <div class="scroll"><table class="num" id="compare"></table></div>
+  <p><button type="button" id="copy">Copy table for a spreadsheet</button> <span id="copied" role="status"></span></p>
+  <h3>Where the disk space goes</h3>
+  <div class="bars" id="bars"></div>
+  <ul class="legend"><li><span class="s-file"></span>File data</li><li><span class="s-over"></span>Pointers and index blocks</li><li><span class="s-slack"></span>Internal fragmentation</li><li><span></span>Free</li></ul>
+</section>
+
+<section class="panel"><h2>Operation history</h2><div class="scroll"><table class="log" id="log"></table></div></section>
+
+<section class="panel" id="recordPanel"><h2>Save or share your work</h2>
+  <p id="shareRow"><button type="button" id="share">Copy a link to this exact lab state</button> <span id="shared" role="status"></span></p>
+  <div id="recordRow">
+    <p class="preview">Print a lab record with the disk maps, calculations, comparison and history. In the print window, choose “Save as PDF” to keep a file.</p>
+    <div class="config"><label>Your name<input id="rec-name" autocomplete="name" maxlength="80"></label><label>Roll number<input id="rec-roll" autocomplete="off" maxlength="40"></label></div>
+    <label>What did you observe?<textarea id="rec-notes" rows="3" maxlength="1500"></textarea></label>
+    <p><button type="button" id="print">Print lab record</button></p>
+  </div>
+</section>
+
+<div class="blockmenu" id="menu" role="group" aria-label="Actions for this block" hidden></div>
+
+<details class="panel" id="workload"><summary>Run a whole workload</summary>
+  <label>Ready-made workload<select id="preset"><option value="">Choose one&hellip;</option></select></label>
+  <p class="preview">One command per line: <code>create A 2000</code>, <code>create A 2000 at 5</code>, <code>append A 500</code>, <code>delete A</code>, <code>seq A</code>, <code>read A 1800</code>, <code>compact</code>. Running it clears the disks first; Undo brings your work back.</p>
+  <label>Workload<textarea id="script" rows="7" spellcheck="false" class="mono"></textarea></label>
+  <p class="error" id="scriptError" role="alert"></p>
+  <p><button type="button" class="main" id="runScript">Run workload</button></p>
+</details>
+</main>
+<script src="js/layout.js"></script>
+<script src="js/engine.js"></script>
+<script src="data/scenarios.js"></script>
+<script src="js/simulation.js"></script>
+</body>
+</html>
