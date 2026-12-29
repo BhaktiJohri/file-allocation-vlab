@@ -2,7 +2,7 @@
 
 Problem 9. An interactive lab that simulates creating, growing, reading and deleting files with **contiguous**, **linked** and **indexed** allocation, and compares the three on the same workload.
 
-Live demo: `ADD-YOUR-VERCEL-LINK-HERE`
+Live demo: <https://file-allocation-vlab-2t3k.vercel.app/>
 
 Developed equally by Bhakti Johri and B. Apaar Rao, Dayalbagh Educational Institute, Agra.
 
