@@ -17,11 +17,12 @@
 <div class="fold">
 <details class="panel instr"><summary>Instructions</summary><ol>
 <li>Choose a <b>task</b> above, or build your own: <b>click or tap any block</b> on the disk to create, read, grow or delete a file there. You can also <b>drag the new file</b> onto a block.</li>
-<li>Steps play by themselves. Use the buttons, the step slider, the left and right arrow keys, or swipe the disk. <b>Undo</b> reverses any change.</li>
+<li>Press <b>Next</b> to go through the steps, or use the step slider, the left and right arrow keys, or a swipe on the disk. <b>Play</b> runs the steps for you; <b>Speed</b> sets how fast. <b>Undo</b> reverses any change.</li>
+<li><b>Compare all</b> shows the three disks together. With one disk open, the other tabs still show their results.</li>
 <li>Test yourself: tick <b>Predict results</b> to answer before each operation, or <b>Trace reads yourself</b> to click the blocks in the order the file system reads them.</li>
-<li><b>Challenge mode</b> gives guided questions at beginner, intermediate and advanced levels with points, hints and streaks.</li>
+<li><b>Guided Challenge</b> asks you to predict a result, then runs the operation to show why. Your own disk comes back when you close it.</li>
 </ol></details>
-<details class="panel" id="setup"><summary>Disk settings <span class="wideOnly" id="setupNow"></span></summary>
+<details class="panel" id="setup"><summary><span class="wideOnly">Disk settings</span><span class="narrowOnly">Settings</span> <span class="wideOnly" id="setupNow"></span></summary>
 <form id="config">
   <div class="config">
     <label>Number of blocks (8&ndash;128)<input name="blocks" type="number" min="8" max="128" step="1" required></label>
@@ -35,45 +36,43 @@
   </div>
 </form>
 </details>
+<details class="panel" id="challengeSetup"><summary><span class="wideOnly">Guided </span>Challenge</summary>
+<p>Predict a result, then watch the operation run to see why. There are three questions at each level. Your own disk comes back when you close the challenge.</p>
+<div class="challenge-controls">
+  <label for="challengeLevel">Level
+    <select id="challengeLevel"><option value="beginner">Beginner</option><option value="intermediate">Intermediate</option><option value="advanced">Advanced</option></select>
+  </label>
+  <button type="button" class="main" id="challengeStart">Start challenge</button>
 </div>
-
-<section class="panel challenge" id="challenge" aria-labelledby="challengeTitle">
-  <div class="challenge-head">
-    <div>
-      <h2 id="challengeTitle">Guided Challenge</h2>
-      <p>Predict, investigate, and improve your result before checking the answer.</p>
-    </div>
-    <div class="challenge-score" aria-live="polite">
-      <span><b id="challengeScore">0</b> points</span>
-      <span><b id="challengeStreak">0</b> streak</span>
-    </div>
-  </div>
-  <div class="challenge-controls">
-    <label for="challengeLevel">Learning level
-      <select id="challengeLevel">
-        <option value="beginner">Beginner</option>
-        <option value="intermediate">Intermediate</option>
-        <option value="advanced">Advanced</option>
-      </select>
-    </label>
-    <button type="button" class="main" id="challengeStart">Start challenge</button>
-  </div>
-  <div id="challengeBody" hidden>
-    <p class="challenge-progress" id="challengeProgress"></p>
-    <h3 id="challengePrompt"></h3>
-    <div class="challenge-options" id="challengeOptions"></div>
-    <div class="challenge-actions">
-      <button type="button" id="challengeHint">Use hint</button>
-      <button type="button" class="main" id="challengeCheck" disabled>Check answer</button>
-      <button type="button" id="challengeNext" hidden>Next challenge</button>
-    </div>
-    <p class="challenge-hint" id="challengeHintText" hidden></p>
-    <p class="challenge-feedback" id="challengeFeedback" role="status" hidden></p>
-  </div>
-</section>
+</details>
+</div>
 
 <div class="bench" id="bench">
   <section aria-label="Disk map">
+    <div class="start" id="start" hidden>
+      <div><h2>New here? Start with an example</h2>
+      <p>See files being created and read on three disks, one for each method. Press <b>Next</b> for each step and look for the differences. Then click any block to try your own file.</p></div>
+      <button type="button" class="main" id="startExample">Start example</button>
+    </div>
+    <section class="challenge" id="challenge" aria-label="Guided Challenge" hidden>
+      <div class="challenge-head">
+        <span class="challenge-progress" id="challengeProgress"></span>
+        <span class="challenge-score"><b id="challengeScore">0</b> points</span>
+        <span class="challenge-score wideOnly"><b id="challengeStreak">0</b> in a row</span>
+        <button type="button" id="challengeClose">Close<span class="wideOnly"> challenge</span></button>
+      </div>
+      <h3 id="challengePrompt" tabindex="-1"></h3>
+      <div class="challenge-options" id="challengeOptions"></div>
+      <p class="challenge-hint" id="challengeHintText" role="status" hidden></p>
+      <div class="challenge-end">
+      <p class="challenge-feedback" id="challengeFeedback" role="status" hidden></p>
+      <div class="challenge-actions">
+        <button type="button" id="challengeHint">Use hint</button>
+        <button type="button" class="main" id="challengeCheck" disabled>Check answer</button>
+        <button type="button" class="main" id="challengeNext" hidden>Next question</button>
+      </div>
+      </div>
+    </section>
     <form class="predict" id="predict" hidden>
       <h3 id="predictAsk" tabindex="-1"></h3>
       <div class="answers">
@@ -97,8 +96,8 @@
       <button type="button" id="next">Next</button>
       <button type="button" id="end">End</button>
       <button type="button" id="full">Full screen</button>
+      <label class="inline">Speed <select id="speed"><option value="0" selected>Step by step</option><option value="5000">Slow</option><option value="3500">Normal</option><option value="1000">Fast</option></select></label>
       <span class="where" id="where"></span>
-      <label class="inline">Speed <select id="speed"><option value="1600">Slow</option><option value="800" selected>Normal</option><option value="300">Fast</option><option value="0">Step by step</option></select></label>
       <input type="range" id="scrub" min="0" value="0" aria-label="Step">
     </div>
     </div>
@@ -155,7 +154,7 @@
 
 <section class="panel" id="workedPanel"><h2>Worked calculation</h2><div class="scroll"><table class="worked" id="worked"></table></div></section>
 
-<section class="panel"><h2>Comparison for the same workload</h2>
+<section class="panel" id="comparePanel"><h2>Comparison for the same workload</h2>
   <div class="scroll"><table class="num" id="compare"></table></div>
   <p><button type="button" id="copy">Copy table for a spreadsheet</button> <span id="copied" role="status"></span></p>
   <h3>Where the disk space goes</h3>
@@ -188,6 +187,7 @@
 <script src="js/layout.js"></script>
 <script src="js/engine.js"></script>
 <script src="data/scenarios.js"></script>
+<script src="data/challenges.js"></script>
 <script src="js/simulation.js"></script>
 </body>
 </html>

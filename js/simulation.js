@@ -15,7 +15,9 @@
   let history = [];        // [{ op, results: { contiguous, linked, indexed } }]
   let current = -1;        // operation being shown
   let stepAt = 0;          // step inside that operation
-  let view = "contiguous"; // a method name, or "all"
+  // All three disks where they fit side by side; one at a time on a small screen.
+  const firstView = () => (window.innerWidth > 900 ? "all" : "contiguous");
+  let view = firstView();  // a method name, or "all"
   let selected = null;     // file whose links are drawn
   let picked = null;       // { method, block } last clicked
   let timer = null;
@@ -28,24 +30,9 @@
   let past = [];           // earlier { cfg, history, selected }, for Undo
   const STORE = "file-allocation-lab";
 
-  const CHALLENGES = {
-    beginner: [
-      { caseId: "tc1", prompt: "In TC1, how many block accesses does contiguous allocation use to read byte 1800 of file A?", options: ["1", "4", "5"], answer: "1", hint: "For a contiguous file, the directory gives the start block and the block formula directly locates the requested logical block.", explanation: "Byte 1800 is in block 3 of A, but contiguous allocation calculates it in 1 access." },
-      { caseId: "tc2", prompt: "In TC2, which allocation method can still create file F after deleting B and D?", options: ["Contiguous", "Linked", "Indexed"], answer: "Linked", hint: "Linked allocation can use separate free blocks; it does not require one consecutive hole.", explanation: "Linked allocation succeeds because F can use scattered free blocks. Contiguous allocation needs a large enough hole." },
-      { caseId: "tc4", prompt: "With first fit selected in TC4, where does file E start?", options: ["Block 0", "Block 7", "Block 11"], answer: "Block 0", hint: "First fit chooses the first free hole that is large enough.", explanation: "The first sufficiently large hole begins at block 0, so E starts there under first fit." }
-    ],
-    intermediate: [
-      { caseId: "tc3", prompt: "How many block accesses does indexed allocation use to read byte 400 in TC3?", options: ["1", "3", "19"], answer: "3", hint: "When the index is on disk, read the index block and then the data block.", explanation: "With index chaining, byte 400 needs 2 index/data steps plus the final data access in this hand-counted case." },
-      { caseId: "tc4", prompt: "With best fit selected, which hole should receive file E?", options: ["Smallest sufficient hole", "Largest free hole", "First free hole"], answer: "Smallest sufficient hole", hint: "Best fit minimizes leftover space inside the selected hole.", explanation: "Best fit examines every sufficient hole and chooses the one with the smallest length.", fit: "best" },
-      { caseId: "tc5", prompt: "How many extra accesses does contiguous allocation need when file A is moved while growing?", options: ["0", "4", "8"], answer: "8", hint: "Count 2 accesses for each of A's 4 old blocks: one read and one write.", explanation: "A moves 4 blocks, so the contiguous cost is 4 reads plus 4 writes, totaling 8 accesses." }
-    ],
-    advanced: [
-      { caseId: "tc3", prompt: "How many accesses does indexed allocation use for a complete sequential read of file A in TC3?", options: ["16", "18", "19"], answer: "19", hint: "Count all 16 data blocks and the 3 chained index blocks.", explanation: "The sequential scan reads 3 index blocks and 16 data blocks, totaling 19 accesses." },
-      { caseId: "tc2", prompt: "What is the external fragmentation percentage in TC2 for contiguous allocation?", options: ["57.1%", "42.9%", "100%"], answer: "57.1%", hint: "External fragmentation is 1 minus the largest hole divided by the free space.", explanation: "With 7 free blocks and a largest hole of 3, the calculation is 1 - 3/7 = 57.1%." },
-      { caseId: "tc5", prompt: "After TC5, how many extra upkeep accesses are needed for linked allocation?", options: ["2", "4", "8"], answer: "4", hint: "Count pointer updates while growing A and B.", explanation: "In this workload, linked allocation uses 4 upkeep accesses across the growth operations." }
-    ]
-  };
-  let challenge = { level: "beginner", index: 0, score: 0, streak: 0, answer: null, checked: false, hinted: false };
+  const CHALLENGES = window.CHALLENGES;
+  // own: the user's disk from before the challenge, brought back when it closes
+  let challenge = { own: null, open: false, level: "beginner", index: 0, score: 0, streak: 0, answer: null, checked: false, hinted: false };
 
   const shown = () => (view === "all" ? E.METHODS : [view]);
   const empty = E.newState();
@@ -97,8 +84,8 @@
     fillConfig(); showOp(history.length - 1, true); save();
   }
   const snapshot = () => ({ cfg, text: history.map((h) => E.describe(h.op)).join("\n"), view });
-  // Keeps the work in this browser, so that a refresh does not lose it.
-  function save() { try { localStorage.setItem(STORE, JSON.stringify(snapshot())); } catch (e) { /* storage is blocked: carry on without it */ } }
+  // Keeps the work in this browser, so that a refresh does not lose it. Challenge disks are not kept.
+  function save() { if (challenge.own) return; try { localStorage.setItem(STORE, JSON.stringify(snapshot())); } catch (e) { /* storage is blocked: carry on without it */ } }
 
   // Saved work and shared links come from outside, so accept only settings the form allows.
   function safeSettings(c) {
@@ -116,7 +103,7 @@
     const ops = E.parseWorkload(s.text);
     if (ops.length > 200) throw new Error("Too many operations.");
     cfg = safeSettings(s.cfg);
-    if (E.METHODS.concat("all").includes(s.view)) view = s.view;
+    if (ops.length && E.METHODS.concat("all").includes(s.view)) view = s.view;
     fillConfig(); runWorkload(ops);
   }
   function restoreSaved() {
@@ -308,6 +295,7 @@
   function play() {
     stop();
     if (current < 0) return;
+    if ($("speed").value === "0") $("speed").value = "3500"; // Play was pressed in Step by step
     if (atEnd()) stepAt = 0;
     timer = setInterval(() => { stepAt++; if (atEnd()) stop(); render(); }, Number($("speed").value));
     render();
@@ -319,17 +307,21 @@
     const steps = stepCount();
     stepAt = Math.min(stepAt, Math.max(0, steps - 1));
     $("scrub").max = Math.max(0, steps - 1); $("scrub").value = stepAt; $("scrub").disabled = steps < 2;
-    document.querySelector(".player").hidden = !!trace;
+    document.querySelector(".player").hidden = !!trace || asking();
     $("trace").hidden = !trace;
     $("tasks").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.task === task)));
     $("tabs").innerHTML = E.METHODS.concat("all").map((v) =>
-      '<button type="button" data-view="' + v + '" aria-pressed="' + (v === view) + '">' + (TITLE[v] || "Compare all") + "</button>").join("");
-    $("where").textContent = current < 0 ? "No operation yet" : E.describe(history[current].op) + ": step " + (stepAt + 1) + " of " + steps;
-    $("back").disabled = current < 0 || stepAt === 0;
-    $("next").disabled = $("end").disabled = current < 0 || atEnd();
-    const manual = $("speed").value === "0";
-    $("play").disabled = steps < 2 || manual;
-    $("play").title = manual ? "Speed is set to Step by step. Use Next and Back." : "";
+      '<button type="button" data-view="' + v + '" aria-pressed="' + (v === view) + '">' + (TITLE[v] || "Compare all") + tabResult(v) + "</button>").join("");
+    $("where").textContent = current < 0 ? "No operation yet" : E.describe(history[current].op) + ": step " + (stepAt + 1) + " of " + steps + (history.length > 1 ? " (operation " + (current + 1) + " of " + history.length + ")" : "");
+    // Back and Next carry on into the operation before or after this one.
+    $("back").disabled = current < 0 || (stepAt === 0 && current === 0);
+    $("next").disabled = current < 0 || (atEnd() && current === history.length - 1);
+    $("next").classList.toggle("main", !$("next").disabled && !timer);
+    $("end").disabled = current < 0 || atEnd();
+    $("play").disabled = steps < 2;
+    $("start").hidden = history.length > 0 || challenge.open || !!pending || !!trace;
+    $("bench").classList.toggle("asking", asking());
+    $("comparePanel").hidden = asking(); // it would give the answer away
     $("play").textContent = timer ? "Pause" : atEnd() && steps > 1 ? "Replay" : "Play";
     $("undo").disabled = !past.length;
     $("clear").disabled = !history.length;
@@ -340,13 +332,20 @@
     renderInspect(); renderLogic(); renderWorked(); renderCompare(); renderLog(); renderFiles(); renderPreview();
   }
 
+  // With one disk on show, its tab and the others still give the result of the operation.
+  function tabResult(v) {
+    if (view === "all" || v === "all" || trace || current < 0 || !atEnd()) return "";
+    const r = history[current].results[v];
+    return '<small class="st-' + r.status + '">' + resultText(history[current].op, r) + "</small>";
+  }
+
   function frameFor(m) {
     if (trace) {
       const n = trace.at[m], path = trace.path[m];
       const text = !path.length ? "This file is not on this disk." : n === path.length ? "Done: " + n + (n === 1 ? " access." : " accesses.") : "Click block after block, in the order they are read.";
       return { text, files: newest(m).files, hot: n ? [path[n - 1]] : [], seen: path.slice(0, n), count: n, last: false, done: n === path.length };
     }
-    if (current < 0) return { text: "The disk is empty. Create a file to begin, or run a ready-made workload below.", files: [], hot: [], seen: [], count: null, last: false };
+    if (current < 0) return { text: "The disk is empty. Click a block to create a file, or open a task above.", files: [], hot: [], seen: [], count: null, last: false };
     const r = history[current].results[m], i = Math.min(stepAt, r.steps.length - 1);
     return Object.assign({ last: i === r.steps.length - 1, result: r, op: history[current].op.type }, r.steps[i]);
   }
@@ -397,74 +396,168 @@
     return '<div class="disk" data-method="' + m + '"><div class="canvas"><h3>' + TITLE[m] + '</h3><div class="map">' + cells + '</div></div><aside class="obs"><h3>' + (view === "all" ? TITLE[m] + ": o" : "O") + 'bservations</h3><p class="say ' + status + '"' + (m === shown()[0] ? ' aria-live="polite"' : "") + ">" + say + count + "</p>" + stats + "</aside></div>";
   }
 
-  // Arrows for the selected file: chain links, or index block to data blocks.
-  function drawLinks(m) {
-    if (m === "contiguous" || !selected) return;
-    const file = frameFor(m).files.find((f) => f.name === selected);
-    if (!file) return;
-    const map = document.querySelector('.disk[data-method="' + m + '"] .map');
-    const pairs = [];
-    if (m === "linked") file.data.slice(1).forEach((b, i) => pairs.push([file.data[i], b]));
-    else {
-      file.index.slice(1).forEach((b, i) => pairs.push([file.index[i], b]));
-      file.data.forEach((b, i) => pairs.push([file.index[E.indexBlockOf(i, file, cfg)], b]));
+  /* ---------- arrows between blocks ----------
+     Shown for the selected file: chain links, or index block to data blocks.
+     Lines run only in the gaps between blocks, so they never cover a block. Lines that
+     would overlap get lanes of their own. Arrows from one index block share a line that
+     branches. Every arrow leaves the edge of its block, and ends in a straight run into
+     the base of its head, whose tip touches the edge of the target block. */
+  const HEAD = 9, HEAD_WIDTH = 8, BEND = 4, LANE = 6;
+  const RUN = HEAD + BEND + 4; // from a lane to the block an arrow points at
+
+  function linkPairs(m, file) {
+    if (!file) return [];
+    if (m === "linked") return file.data.slice(1).map((b, i) => [file.data[i], b]);
+    return file.index.slice(1).map((b, i) => [file.index[i], b])
+      .concat(file.data.map((b, i) => [file.index[E.indexBlockOf(i, file, cfg)], b]));
+  }
+
+  // Decide the route of every arrow. Gap r is the space above row r. This needs only the
+  // column positions, so the row gaps can be sized before anything is drawn.
+  function planLinks(pairs, cols, centre, half, gapAt, margin) {
+    const row = (b) => Math.floor(b / cols), col = (b) => b % cols, nets = new Map(), ports = new Map();
+    pairs.forEach(([a, b]) => {
+      const side = row(b) > row(a) ? "bottom" : "top", key = a + side; // same row and upwards: leave from the top edge
+      if (!nets.has(key)) nets.set(key, { from: a, side, exit: side === "top" ? row(a) : row(a) + 1, ends: [], runs: new Map(), trunk: null });
+      nets.get(key).ends.push({ to: b, side: row(b) < row(a) ? "bottom" : "top", gap: row(b) < row(a) ? row(b) + 1 : row(b) });
+    });
+    const list = [...nets.values()];
+
+    // Where on its block's edge each line starts or ends: the middle, or side by side if there are two.
+    const port = (b, side, other, end) => { const k = b + side; if (!ports.has(k)) ports.set(k, { b, side, uses: [] }); ports.get(k).uses.push({ other, end }); };
+    list.forEach((n) => {
+      port(n.from, n.side, n.ends.reduce((s, e) => s + centre(col(e.to)), 0) / n.ends.length, n);
+      n.ends.forEach((e) => port(e.to, e.side, centre(col(n.from)), e));
+    });
+    ports.forEach((p) => {
+      const mid = centre(col(p.b)), far = p.side === "top" ? 1 : -1, two = p.uses.length > 1;
+      const rank = (u) => { const d = u.other - mid; return d < 0 ? -1e6 - d * far : d > 0 ? 1e6 - d * far : 0; };
+      p.uses.sort((a, b) => rank(a) - rank(b));
+      // Lines that start above and below the same gap, in one column, are kept 5 apart or more.
+      const facing = ports.get(p.side === "top" ? p.b - cols + "bottom" : p.b + cols + "top");
+      const nudge = facing && two === facing.uses.length > 1 ? (p.side === "top" ? -2.5 : 2.5) : 0;
+      const step = Math.min(10, half * 1.2 / Math.max(1, p.uses.length - 1));
+      p.uses.forEach((u, i) => { u.end.x = mid + nudge + (i - (p.uses.length - 1) / 2) * step; });
+    });
+    // A block straight above or below gets a straight line, unless that would meet a line beside it.
+    list.forEach((n) => {
+      const e = n.ends[0];
+      if (n.ends.length > 1 || e.gap !== n.exit || col(e.to) !== col(n.from) || row(e.to) === row(n.from)) return;
+      const alone = (b, side) => ports.get(b + side).uses.length === 1;
+      if (alone(n.from, n.side) && alone(e.to, e.side)) n.x = e.x = centre(col(e.to));
+      else if (alone(n.from, n.side)) n.x = e.x;
+      else if (alone(e.to, e.side)) e.x = n.x;
+    });
+
+    // Rows further away are reached through the narrow gaps between columns, one arrow to a gap.
+    // Taking them in row order means a free gap is always found while there are enough.
+    const trunks = [];
+    list.forEach((n) => {
+      n.away = n.ends.filter((e) => e.gap !== n.exit);
+      const gaps = n.away.map((e) => e.gap).concat(n.exit);
+      n.top = Math.min(...gaps); n.bottom = Math.max(...gaps);
+    });
+    list.filter((n) => n.away.length).sort((a, b) => a.top - b.top).forEach((n) => {
+      const cost = (g) => Math.abs(gapAt(g) - n.x) + n.away.reduce((s, e) => s + Math.abs(gapAt(g) - e.x), 0) / n.away.length +
+        (trunks.some((t) => t.g === g && t.top <= n.bottom && t.bottom >= n.top) ? 1e5 : 0);
+      let g = 0;
+      for (let i = 1; i <= cols + margin * 2; i++) if (cost(i) < cost(g)) g = i;
+      trunks.push({ g, top: n.top, bottom: n.bottom }); n.trunk = gapAt(g);
+    });
+    list.forEach((n) => {
+      const reach = (gap, x) => { const r = n.runs.get(gap) || { a: x, b: x, lane: null }; r.a = Math.min(r.a, x); r.b = Math.max(r.b, x); n.runs.set(gap, r); };
+      reach(n.exit, n.x);
+      if (n.away.length) reach(n.exit, n.trunk);
+      n.ends.forEach((e) => { reach(e.gap, e.x); if (e.gap !== n.exit) reach(e.gap, n.trunk); });
+    });
+
+    // Lanes: short runs lie next to the blocks and longer ones pass over them.
+    const lanes = new Map(), need = new Map();
+    const runs = list.flatMap((n) => [...n.runs].map(([gap, r]) => ({ gap, r }))).sort((p, q) => (p.r.b - p.r.a) - (q.r.b - q.r.a));
+    runs.forEach(({ gap, r }) => {
+      if (!lanes.has(gap)) lanes.set(gap, []);
+      if (r.b - r.a < .01) return; // straight
+      const taken = lanes.get(gap);
+      let k = 0;
+      while (taken[k] && taken[k].some((t) => r.a < t.b + 5 && r.b > t.a - 5)) k++;
+      (taken[k] = taken[k] || []).push(r); r.lane = k;
+    });
+    const steps = new Map();
+    lanes.forEach((taken, gap) => {
+      const extra = Math.max(0, taken.length - 1), up = list.some((n) => n.ends.some((e) => e.gap === gap && e.side === "bottom"));
+      steps.set(gap, extra ? Math.max(4, Math.min(LANE, 90 / extra)) : 0);
+      need.set(gap, RUN + extra * steps.get(gap) + (gap === 0 ? 4 : up ? RUN : BEND + 4));
+    });
+    return { list, steps, first: need.get(0) || 0, between: Math.max(0, ...[...need].filter(([gap]) => gap > 0).map(([, h]) => h)) };
+  }
+
+  // How many extra paths are needed at the sides because more arrows pass some row than there
+  // are gaps between columns. Only long scattered files on a narrow screen need any.
+  function sideMargin(pairs, cols) {
+    const row = (b) => Math.floor(b / cols), nets = new Map();
+    pairs.forEach(([a, b]) => {
+      const down = row(b) > row(a), exit = down ? row(a) + 1 : row(a), gap = row(b) < row(a) ? row(b) + 1 : row(b);
+      if (gap === exit) return;
+      const n = nets.get(a + (down ? "d" : "u")) || { top: exit, bottom: exit };
+      n.top = Math.min(n.top, gap); n.bottom = Math.max(n.bottom, gap); nets.set(a + (down ? "d" : "u"), n);
+    });
+    const spans = [...nets.values()], most = Math.max(0, ...spans.map((n) => spans.filter((t) => t.top <= n.top && t.bottom >= n.top).length));
+    return Math.max(0, Math.ceil((most - cols - 1) / 2));
+  }
+
+  // An SVG path through the points, with rounded corners.
+  function roundedPath(points) {
+    const p = points.filter((q, i) => !i || Math.hypot(q[0] - points[i - 1][0], q[1] - points[i - 1][1]) > .01);
+    let d = "M" + p[0].join(" ");
+    for (let i = 1; i < p.length - 1; i++) {
+      const [a, b, c] = [p[i - 1], p[i], p[i + 1]], ab = Math.hypot(b[0] - a[0], b[1] - a[1]), bc = Math.hypot(c[0] - b[0], c[1] - b[1]);
+      const r = Math.min(BEND, ab / 2, bc / 2), on = (q, len) => (b[0] + (q[0] - b[0]) * r / len) + " " + (b[1] + (q[1] - b[1]) * r / len);
+      d += " L" + on(a, ab) + " Q" + b.join(" ") + " " + on(c, bc);
     }
-    if (!pairs.length) return;
+    return d + " L" + p[p.length - 1].join(" ");
+  }
+
+  function drawLinks(m) {
+    if (m === "contiguous") return;
+    const map = document.querySelector('.disk[data-method="' + m + '"] .map');
+    map.classList.remove("has-links"); map.style.padding = map.style.rowGap = "";
+    const linksIn = (files) => linkPairs(m, selected && files.find((f) => f.name === selected)), pairs = linksIn(frameFor(m).files);
+
+    // Make room for the finished operation from its first step, so that the disk does not jump while it plays.
+    const steps = trace || current < 0 ? [] : history[current].results[m].steps;
+    const stages = [pairs, ...[steps[0], steps[steps.length - 1]].filter(Boolean).map((s) => linksIn(s.files))];
+    if (!stages.some((list) => list.length)) return;
     map.classList.add("has-links");
-    map.style.paddingTop = "";
-    map.style.rowGap = "";
-    const box = (b) => {
-      const c = map.children[b], top = c.offsetTop;
-      return { x: c.offsetLeft + c.offsetWidth / 2, top, bottom: top + c.offsetHeight, w: c.offsetWidth / 2 };
+    const cells = [...map.querySelectorAll(".cell")], at = (el) => el.getBoundingClientRect(), left = at(map).left;
+    const cols = cells.filter((c) => c.offsetTop === cells[0].offsetTop).length;
+    const margin = Math.max(...stages.map((list) => sideMargin(list, cols)));
+    map.style.paddingInline = margin * LANE + "px";
+    const first = cells.slice(0, cols).map(at);
+    const space = cols > 1 ? first[1].left - first[0].right : 4;
+    const centre = (c) => first[c].left + first[c].width / 2 - left;
+    // 0 to cols: beside each column. After that, the extra paths: right, left, right...
+    const gapAt = (g) => {
+      const extra = g - cols, out = Math.ceil(extra / 2) * LANE;
+      if (extra > 0) return (extra % 2 ? first[cols - 1].right + space / 2 + out : first[0].left - space / 2 - out) - left;
+      return (g < cols ? first[g].left - space / 2 : first[cols - 1].right + space / 2) - left;
     };
-    const rows = Array.from(new Set(Array.from(map.children, (c) => c.offsetTop))).sort((a, b) => a - b);
-    const rowOf = new Map(Array.from(map.children, (c) => [Number(c.dataset.block), rows.indexOf(c.offsetTop)]));
-    const laneCounts = new Map();
-    pairs.forEach(([a, b]) => {
-      const row = rowOf.get(a);
-      if (row === rowOf.get(b)) laneCounts.set(row, (laneCounts.get(row) || 0) + 1);
-    });
-    const band = (count) => Math.min(240, Math.max(24, 18 + count * 5));
-    map.style.paddingTop = band(laneCounts.get(0) || 0) + "px";
-    const baseRowGap = parseFloat(getComputedStyle(map).rowGap) || 16;
-    map.style.rowGap = Math.max(baseRowGap, ...Array.from(laneCounts.entries()).filter(([row]) => row > 0).map(([, count]) => band(count))) + "px";
-    const sourceCount = new Map(), targetCount = new Map(), sourceAt = new Map(), targetAt = new Map();
-    pairs.forEach(([a, b]) => {
-      sourceCount.set(a, (sourceCount.get(a) || 0) + 1);
-      targetCount.set(b, (targetCount.get(b) || 0) + 1);
-    });
-    const slot = (count, index, width) => count < 2 ? 0 : ((index / (count - 1)) - .5) * Math.min(width * .6, 36);
-    const rowGap = parseFloat(getComputedStyle(map).rowGap) || 16;
-    const laneAt = new Map();
-    const paths = pairs.map(([a, b]) => {
-      const p = box(a), q = box(b);
-      const sourceIndex = sourceAt.get(a) || 0, targetIndex = targetAt.get(b) || 0;
-      sourceAt.set(a, sourceIndex + 1); targetAt.set(b, targetIndex + 1);
-      const startShift = targetCount.has(a) ? Math.min(6, p.w * .3) : 0;
-      const endShift = sourceCount.has(b) ? -Math.min(6, q.w * .3) : 0;
-      const startX = p.x + slot(sourceCount.get(a), sourceIndex, p.w * 2) + startShift;
-      const endX = q.x + slot(targetCount.get(b), targetIndex, q.w * 2) + endShift;
-      const sourceRow = rowOf.get(a), targetRow = rowOf.get(b);
-      if (sourceRow === targetRow) {
-        const laneIndex = laneAt.get(sourceRow) || 0;
-        laneAt.set(sourceRow, laneIndex + 1);
-        const count = laneCounts.get(sourceRow), available = sourceRow === 0 ? p.top : rowGap;
-        const spacing = count < 2 ? 0 : (available - 18) / (count - 1);
-        const arcY = p.top - 10 - laneIndex * spacing;
-        return "M" + startX + " " + p.top + " C" + startX + " " + arcY + " " + endX + " " + arcY + " " + endX + " " + (q.top - 8);
-      }
-      const downward = targetRow > sourceRow;
-      const startY = downward ? p.bottom : p.top;
-      const sourceLaneY = startY + (downward ? 1 : -1) * (rowGap / 2 - 2);
-      const targetY = downward ? q.top : q.bottom;
-      const targetLaneY = targetY - (downward ? 1 : -1) * (rowGap / 2 + 2);
-      const endY = targetY - (downward ? 1 : -1) * 6;
-      const sideX = map.clientWidth + 4;
-      return "M" + startX + " " + startY + " L" + startX + " " + sourceLaneY + " L" + sideX + " " + sourceLaneY +
-        " L" + sideX + " " + targetLaneY + " L" + endX + " " + targetLaneY + " L" + endX + " " + endY;
-    });
-    map.insertAdjacentHTML("beforeend", '<svg aria-hidden="true"><defs><marker id="tip-' + m + '" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="#b84a00"/></marker></defs>' +
-      paths.map((d) => '<path d="' + d + '" fill="none" stroke="#b84a00" stroke-width="1.8" opacity=".8" marker-end="url(#tip-' + m + ')"/>').join("") + "</svg>");
+    const rooms = stages.map((list) => planLinks(list, cols, centre, first[0].width / 2, gapAt, margin)), now = rooms[0];
+    map.style.paddingTop = Math.max(...rooms.map((r) => r.first)) + "px";
+    map.style.rowGap = Math.max(parseFloat(getComputedStyle(map).rowGap) || 16, ...rooms.map((r) => r.between)) + "px";
+
+    const top = at(map).top, edge = (b, side) => at(cells[b])[side] - top;
+    const lane = (gap, n) => { const r = n.runs.get(gap); return r.lane === null ? null : at(cells[gap * cols]).top - top - RUN - r.lane * now.steps.get(gap); };
+    const arrows = now.list.flatMap((n) => n.ends.map((e) => {
+      const y0 = edge(n.from, n.side), tip = edge(e.to, e.side), away = e.side === "top" ? -1 : 1; // which way the line comes from
+      const points = [[n.x, y0]], out = lane(n.exit, n);
+      if (e.gap === n.exit) { if (out !== null) points.push([n.x, out], [e.x, out]); }
+      else { const into = lane(e.gap, n); points.push([n.x, out], [n.trunk, out], [n.trunk, into], [e.x, into]); }
+      const base = tip + away * HEAD;
+      points.push([e.x, base]);
+      return '<g data-from="' + n.from + '" data-to="' + e.to + '"><path class="line" d="' + roundedPath(points) + '"/>' +
+        '<path class="head" d="M' + (e.x - HEAD_WIDTH / 2) + " " + base + " L" + (e.x + HEAD_WIDTH / 2) + " " + base + " L" + e.x + " " + tip + ' Z"/></g>';
+    }));
+    if (arrows.length) map.insertAdjacentHTML("beforeend", '<svg class="links" aria-hidden="true">' + arrows.join("") + "</svg>");
   }
 
   function renderInspect() {
@@ -532,8 +625,8 @@
   // The formulas with this file's numbers put in, so results can be checked by hand.
   function renderWorked() {
     const f = shown().map((m) => frameFor(m).files.find((x) => x.name === selected)).find(Boolean) || E.METHODS.map((m) => frameFor(m).files.find((x) => x.name === selected)).find(Boolean);
-    $("workedPanel").hidden = !f || !!pending; // it would give the answer away
-    if (!f || pending) return;
+    $("workedPanel").hidden = !f || !!pending || asking(); // it would give the answer away
+    if (!f || pending || asking()) return;
     const S = f.size, B = cfg.blockSize, P = cfg.pointerSize, entries = E.entriesPerIndex(cfg), last = S - 1;
     const q = Object.fromEntries(E.METHODS.map((m) => [m, E.need(S, m, cfg)])), fat = E.usesFat("linked", cfg);
     const up = (a, b, v) => "\u2308" + a + " / " + b + "\u2309 = <b>" + v + "</b>", per = fat ? B : "(" + B + " \u2212 " + P + ")";
@@ -552,14 +645,16 @@
       rows.map((r) => '<tr><th scope="row">' + r[0] + "</th>" + r.slice(1).map((c) => "<td>" + c + "</td>").join("") + "</tr>").join("") + "</tbody>";
   }
 
+  // The result of one operation on one disk, in a word or two.
+  function resultText(op, r) {
+    if (r.status !== "ok") return { failed: "Failed", skipped: "Skipped" }[r.status];
+    if (r.accesses) return r.accesses + (r.accesses === 1 ? " access" : " accesses");
+    return op.type === "create" ? r.need.total + (r.need.total === 1 ? " block" : " blocks") : "Done";
+  }
+
   function renderLog() {
     if (!history.length) { $("log").innerHTML = "<tbody><tr><td>Operations you run are listed here.</td></tr></tbody>"; return; }
-    const cell = (h, r) => {
-      let t = { ok: "Done", failed: "Failed", skipped: "Skipped" }[r.status];
-      if (r.status === "ok" && r.accesses) t = r.accesses + (r.accesses === 1 ? " access" : " accesses");
-      else if (r.status === "ok" && h.op.type === "create") t = "Stored, " + r.need.total + (r.need.total === 1 ? " block" : " blocks");
-      return '<td class="st-' + r.status + '" title="' + r.message + '">' + t + "</td>";
-    };
+    const cell = (h, r) => '<td class="st-' + r.status + '" title="' + r.message + '">' + (r.status === "ok" && h.op.type === "create" ? "Stored, " : "") + resultText(h.op, r) + "</td>";
     $("log").innerHTML = "<thead><tr><th>#</th><th>Operation</th>" + E.METHODS.map((m) => "<th>" + TITLE[m] + "</th>").join("") + "</tr></thead><tbody>" +
       history.map((h, i) => "<tr" + (i === current ? ' class="now"' : "") + "><td>" + (i + 1) + '</td><td><button type="button" data-go="' + i + '">' + E.describe(h.op) + "</button></td>" +
         E.METHODS.map((m) => cell(h, h.results[m])).join("") + "</tr>").join("") + "</tbody>";
@@ -613,6 +708,7 @@
   }
 
   function openCase(id) {
+    leaveChallenge();
     const hadWork = history.length > 0;
     remember(); load(id); task = id; render(); save();
     note(SCENARIOS[id].title + " loaded." + (hadWork ? " Undo brings back your earlier work." : ""));
@@ -632,119 +728,136 @@
 
   /* ---------- guided challenges ---------- */
 
-  function updateChallengeScore() {
+  // Is a question open and still unanswered?
+  const asking = () => challenge.open && !challenge.checked;
+  const levels = Object.keys(CHALLENGES), titled = (level) => level[0].toUpperCase() + level.slice(1);
+
+  // Fill the disks with the first operations of a ready-made workload.
+  function setUp(q, count) {
+    cfg = Object.assign({}, E.DEFAULTS, SCENARIOS[q.caseId].cfg, q.cfg);
+    fillConfig();
+    runWorkload(E.parseWorkload(SCENARIOS[q.caseId].text).slice(0, count));
+  }
+
+  function startChallenge(level) {
+    if (!challenge.own) challenge.own = { cfg, history, selected, view, past, task };
+    Object.assign(challenge, { open: true, level, index: 0, score: 0, streak: 0 });
+    $("challengeLevel").value = level;
+    $("challengeSetup").open = false;
+    ask();
+  }
+
+  function ask() {
+    const tasks = CHALLENGES[challenge.level], q = tasks[challenge.index];
+    Object.assign(challenge, { task: q, answer: null, checked: false, hinted: false });
+    task = null; past = []; ghostOn = aimOn = false; view = q.view;
+    hideMenu();
+    setUp(q, q.before);
+    $("challenge").hidden = false;
+    $("challengeProgress").textContent = titled(challenge.level) + ": " + (challenge.index + 1) + " of " + tasks.length;
+    $("challengePrompt").textContent = q.prompt;
+    $("challengeOptions").innerHTML = q.options.map((o) => '<button type="button" aria-pressed="false" data-challenge-answer="' + o + '">' + o + "</button>").join("");
+    $("challengeHintText").textContent = q.hint;
+    $("challengeHintText").hidden = $("challengeFeedback").hidden = true;
+    $("challengeHint").hidden = $("challengeCheck").hidden = false;
+    $("challengeHint").disabled = false;
+    $("challengeCheck").disabled = true;
+    $("challengeNext").hidden = true;
+    showScore();
+    $("challenge").scrollIntoView({ block: "start" });
+    $("challengePrompt").focus({ preventScroll: true });
+  }
+
+  function showScore() {
     $("challengeScore").textContent = challenge.score;
     $("challengeStreak").textContent = challenge.streak;
   }
-
-  function setupChallengeTask(task) {
-    openCase(task.caseId);
-    if (task.fit) {
-      cfg.fit = task.fit;
-      fillConfig();
-      const keep = selected;
-      runWorkload(history.map((h) => h.op));
-      selected = keep;
-      save();
-    }
+  function feedback(kind, text) {
+    $("challengeFeedback").className = "challenge-feedback " + kind;
+    $("challengeFeedback").textContent = text;
+    $("challengeFeedback").hidden = false;
   }
 
-  function loadChallengeTask() {
-    const tasks = CHALLENGES[challenge.level];
-    const task = tasks[challenge.index];
-    challenge.answer = null;
-    challenge.checked = false;
-    challenge.hinted = false;
-
-    setupChallengeTask(task);
-    $("challengeBody").hidden = false;
-    $("challengeProgress").textContent = "Task " + (challenge.index + 1) + " of " + tasks.length + " - " + challenge.level[0].toUpperCase() + challenge.level.slice(1);
-    $("challengePrompt").textContent = task.prompt;
-    $("challengeOptions").innerHTML = task.options.map((option) =>
-      '<button type="button" data-challenge-answer="' + option + '">' + option + "</button>").join("");
-    $("challengeHintText").hidden = true;
-    $("challengeHintText").textContent = task.hint;
-    $("challengeFeedback").hidden = true;
-    $("challengeFeedback").className = "challenge-feedback";
-    $("challengeFeedback").textContent = "";
-    $("challengeHint").disabled = false;
-    $("challengeCheck").disabled = true;
-    $("challengeCheck").hidden = false;
-    $("challengeNext").hidden = true;
-    updateChallengeScore();
-    $("challenge").scrollIntoView({ block: "nearest" });
+  // Mark the answer, then run the operation in question so that its steps show why.
+  function checkAnswer() {
+    const q = challenge.task, right = challenge.answer === q.answer, points = challenge.hinted ? 5 : 10;
+    const until = (q.until || q.show) + 1, runs = until > q.before;
+    challenge.checked = true;
+    challenge.score = right ? challenge.score + points : Math.max(0, challenge.score - 2);
+    challenge.streak = right ? challenge.streak + 1 : 0;
+    showScore();
+    $("challengeOptions").querySelectorAll("button").forEach((b) => {
+      b.disabled = true;
+      if (b.dataset.challengeAnswer === q.answer) b.classList.add("correct");
+      else if (b.dataset.challengeAnswer === challenge.answer) b.classList.add("incorrect");
+    });
+    feedback(right ? "correct" : "incorrect", (right ? "Correct, +" + points + " points. " : "Not quite. The answer is " + q.answer + ". ") + q.explanation +
+      (runs ? " The operation has now run: step through it below." : " The comparison table below shows it too."));
+    $("challengeHintText").hidden = $("challengeHint").hidden = $("challengeCheck").hidden = true;
+    const next = challenge.index + 1 < CHALLENGES[challenge.level].length;
+    $("challengeNext").textContent = next ? "Next question" : "See my score";
+    $("challengeNext").hidden = false;
+    setUp(q, Math.max(q.before, until));
+    selected = history[q.show].op.name;
+    showOp(q.show, !runs);
+    $("challengeNext").focus({ preventScroll: true });
   }
 
-  function finishChallenges() {
-    $("challengeProgress").textContent = "Challenge complete";
-    $("challengePrompt").textContent = "You finished the " + challenge.level + " level.";
+  function finishChallenge() {
+    const next = levels[levels.indexOf(challenge.level) + 1], most = CHALLENGES[challenge.level].length * 10;
+    challenge.index = CHALLENGES[challenge.level].length;
+    $("challengeProgress").textContent = titled(challenge.level) + ": finished";
+    $("challengePrompt").textContent = "You scored " + challenge.score + " of " + most + " points.";
     $("challengeOptions").innerHTML = "";
-    $("challengeHint").disabled = true;
-    $("challengeHintText").hidden = true;
-    $("challengeCheck").hidden = true;
-    $("challengeNext").hidden = true;
-    const feedback = $("challengeFeedback");
-    feedback.hidden = false;
-    feedback.className = "challenge-feedback correct";
-    feedback.textContent = "Final score: " + challenge.score + " points. Start another level or repeat this challenge.";
+    $("challengeFeedback").hidden = true;
+    $("challengeNext").textContent = next ? "Go to " + next : "Start again at beginner";
+    $("challengePrompt").focus({ preventScroll: true });
   }
 
-  $("challengeStart").addEventListener("click", () => {
-    challenge.level = $("challengeLevel").value;
-    challenge.index = 0;
-    challenge.score = 0;
-    challenge.streak = 0;
-    updateChallengeScore();
-    loadChallengeTask();
-  });
+  // Put the user's own disk back exactly as it was before the challenge.
+  function leaveChallenge() {
+    const own = challenge.own;
+    challenge.own = challenge.task = null; challenge.open = false;
+    $("challenge").hidden = true;
+    if (!own) return;
+    closePrediction();
+    ({ cfg, history, selected, view, past, task } = own);
+    fillConfig();
+    $("create").elements.name.value = nextName();
+    showOp(history.length - 1, true);
+    save();
+  }
 
+  $("challengeStart").addEventListener("click", () => startChallenge($("challengeLevel").value));
   $("challengeOptions").addEventListener("click", (e) => {
     const button = e.target.closest("[data-challenge-answer]");
     if (!button || challenge.checked) return;
     challenge.answer = button.dataset.challengeAnswer;
-    $("challengeOptions").querySelectorAll("button").forEach((b) => b.classList.toggle("selected", b === button));
+    $("challengeOptions").querySelectorAll("button").forEach((b) => { b.classList.toggle("selected", b === button); b.setAttribute("aria-pressed", String(b === button)); });
     $("challengeCheck").disabled = false;
   });
-
   $("challengeHint").addEventListener("click", () => {
-    if (challenge.hinted) return;
     challenge.hinted = true;
     $("challengeHintText").hidden = false;
     $("challengeHint").disabled = true;
   });
-
-  $("challengeCheck").addEventListener("click", () => {
-    if (!challenge.answer || challenge.checked) return;
-    const task = CHALLENGES[challenge.level][challenge.index];
-    const correct = challenge.answer === task.answer;
-    challenge.checked = true;
-    $("challengeCheck").disabled = true;
-    $("challengeNext").hidden = false;
-    $("challengeOptions").querySelectorAll("button").forEach((button) => {
-      if (button.dataset.challengeAnswer === task.answer) button.classList.add("correct");
-      if (button.dataset.challengeAnswer === challenge.answer && !correct) button.classList.add("incorrect");
-    });
-    const feedback = $("challengeFeedback");
-    feedback.hidden = false;
-    feedback.className = "challenge-feedback " + (correct ? "correct" : "incorrect");
-    if (correct) {
-      const gained = challenge.hinted ? 5 : 10;
-      challenge.score += gained;
-      challenge.streak++;
-      feedback.textContent = "Correct! +" + gained + " points. " + task.explanation;
-    } else {
-      challenge.score = Math.max(0, challenge.score - 2);
-      challenge.streak = 0;
-      feedback.textContent = "Not quite. The answer is " + task.answer + ". " + task.explanation;
-    }
-    updateChallengeScore();
-  });
-
+  $("challengeCheck").addEventListener("click", () => { if (challenge.answer && !challenge.checked) checkAnswer(); });
   $("challengeNext").addEventListener("click", () => {
     const tasks = CHALLENGES[challenge.level];
+    if (challenge.index >= tasks.length) return startChallenge(levels[levels.indexOf(challenge.level) + 1] || levels[0]);
     challenge.index++;
-    if (challenge.index >= tasks.length) finishChallenges();
-    else loadChallengeTask();
+    if (challenge.index === tasks.length) finishChallenge(); else ask();
+  });
+  $("challengeClose").addEventListener("click", () => { leaveChallenge(); $("challengeSetup").querySelector("summary").focus({ preventScroll: true }); });
+
+  /* ---------- first visit ---------- */
+
+  $("startExample").addEventListener("click", () => {
+    openCase("tc1");
+    view = firstView(); selected = history[0].op.name;
+    showOp(0, false); save();
+    $("tabs").scrollIntoView({ block: "nearest" });
+    $("next").focus({ preventScroll: true });
   });
 
   // A to Z, then AA, AB... skipping every name used so far.
@@ -828,6 +941,7 @@
     view = was; showOp(current, true);
   });
   $("random").addEventListener("click", () => {
+    leaveChallenge();
     const ops = E.randomWorkload(24, 0.8, cfg, 1 + Math.floor(Math.random() * 1e6));
     remember(); $("preset").value = ""; $("script").value = ops.map(E.describe).join("\n");
     runWorkload(ops); save(); reveal();
@@ -843,7 +957,7 @@
   $("undo").addEventListener("click", undo);
   $("clear").addEventListener("click", () => { remember(); runWorkload([]); save(); note("Disks cleared. Undo brings everything back."); });
   $("tabs").addEventListener("click", (e) => {
-    const v = e.target.dataset.view;
+    const tab = e.target.closest("[data-view]"), v = tab && tab.dataset.view;
     if (!v) return;
     const end = atEnd();
     view = v;
@@ -860,13 +974,16 @@
     if (dragged) return;
     if (trace) return traceClick(inMethod, inBlock);
     stop();
+    // The menu acts on the finished operation. If this block still looks different, finish first.
+    const about = (files) => { const x = ownersOf(files)[inBlock]; return x ? x.file.name + x.role + x.i : ""; };
+    if (about(frameFor(inMethod).files) !== about(newest(inMethod).files)) finishSteps();
     picked = { method: inMethod, block: inBlock };
     const o = ownersOf(frameFor(picked.method).files)[picked.block];
     if (o) selected = o.file.name;
     render();
     document.querySelector('.disk[data-method="' + picked.method + '"] [data-block="' + picked.block + '"]').focus({ preventScroll: true });
     // Actions apply to the newest state, so offer them only when that is what is shown.
-    if (current === history.length - 1 && atEnd()) openMenu(document.querySelector('.disk[data-method="' + inMethod + '"] [data-block="' + inBlock + '"]'), inMethod, inBlock);
+    if (current === history.length - 1) openMenu(document.querySelector('.disk[data-method="' + inMethod + '"] [data-block="' + inBlock + '"]'), inMethod, inBlock);
     else hideMenu();
   });
   document.addEventListener("click", (e) => { if (!e.target.closest(".cell, #menu")) hideMenu(); });
@@ -879,10 +996,12 @@
 
   // Live previews while the Create form or the byte slider is in use.
   const refresh = () => { if (!timer) render(); };
+  // Go to the result of the newest operation; an older one from the history stays as it is.
+  function finishSteps() { if (current === history.length - 1) { stop(); stepAt = Math.max(0, stepCount() - 1); } }
   $("create").addEventListener("focusin", () => { if (!ghostOn) { ghostOn = true; aimOn = false; refresh(); } });
   $("create").addEventListener("focusout", (e) => { if (!$("create").contains(e.relatedTarget) && !(e.relatedTarget && e.relatedTarget.closest(".cell"))) { ghostOn = false; setTimeout(refresh, 150); } });
-  $("sizeSlide").addEventListener("input", (e) => { $("create").size.value = e.target.value; ghostOn = true; refresh(); });
-  const aim = () => { aimOn = true; ghostOn = false; refresh(); };
+  $("sizeSlide").addEventListener("input", (e) => { $("create").size.value = e.target.value; ghostOn = true; finishSteps(); refresh(); });
+  const aim = () => { aimOn = true; ghostOn = false; finishSteps(); refresh(); };
   $("offsetSlide").addEventListener("input", (e) => { $("existing").offset.value = e.target.value; aim(); });
   $("existing").offset.addEventListener("input", aim);
   $("existing").addEventListener("focusout", (e) => { if (!$("existing").contains(e.relatedTarget)) { aimOn = false; setTimeout(refresh, 150); } });
@@ -961,9 +1080,16 @@
   });
   $("play").addEventListener("click", () => { if (timer) { stop(); render(); } else play(); });
   // A button that has just become disabled loses keyboard focus, so pass it on.
-  const move = (to, other) => { stop(); stepAt = to; render(); if (document.activeElement === document.body || document.activeElement.disabled) $(other).focus(); };
+  const move = (to, other) => {
+    stop();
+    if (to < 0) { goTo(current - 1); stepAt = stepCount() - 1; }
+    else if (to >= stepCount()) { goTo(current + 1); stepAt = 0; }
+    else stepAt = to;
+    render(); if (document.activeElement === document.body || document.activeElement.disabled) $(other).focus();
+  };
+  const goTo = (i) => { current = i; picked = null; if (history[i].op.name) selected = history[i].op.name; };
   $("back").addEventListener("click", () => move(stepAt - 1, "next"));
-  $("next").addEventListener("click", () => move(stepAt + 1, "back"));
+  $("next").addEventListener("click", () => { move(stepAt + 1, "back"); if (challenge.open) $("tabs").scrollIntoView({ block: "start" }); });
   $("end").addEventListener("click", () => move(stepCount() - 1, "back"));
   $("speed").addEventListener("change", () => { const on = !!timer; stop(); if (on && Number($("speed").value)) play(); else render(); });
   $("preset").addEventListener("change", (e) => { const id = e.target.value;
@@ -977,11 +1103,19 @@
       if (!ops.length) throw new Error("Type at least one command.");
       if (ops.length > 200) throw new Error("Use at most 200 commands.");
       $("scriptError").textContent = "";
-      remember(); runWorkload(ops); save();
+      leaveChallenge(); remember(); runWorkload(ops); save();
       $("tabs").scrollIntoView({ block: "start" });
     } catch (err) { $("scriptError").textContent = err.message; }
   });
-  window.addEventListener("resize", () => { document.querySelectorAll(".map svg").forEach((s) => s.remove()); shown().forEach(drawLinks); });
+  // Redraw the arrows whenever the disk changes width: window size, menu, full screen, scroll bar.
+  let diskWidth = 0;
+  new ResizeObserver(() => {
+    const w = $("disks").clientWidth;
+    if (!w || w === diskWidth) return;
+    diskWidth = w;
+    document.querySelectorAll(".map svg").forEach((s) => s.remove());
+    shown().forEach(drawLinks);
+  }).observe($("disks"));
 
   /* ---------- start ---------- */
 

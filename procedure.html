@@ -16,16 +16,17 @@
 
 <h2>Using the simulator</h2>
 <ol>
+<li>On your first visit, press <b>Start example</b> and follow it with <b>Next</b>. It creates two files and reads one of them on all three disks.</li>
 <li>Open <b>Disk settings</b>, choose the number of blocks, block size and pointer size, then press <b>Apply</b>.</li>
-<li>Under <b>Create file</b>, enter a name and a size in bytes. The preview shows the blocks each method will need. To place the file yourself, enter a start block (an index block for indexed allocation).</li>
+<li>Under <b>Create a file</b>, enter a name and a size in bytes. The preview shows the blocks each method will need. To place the file yourself, enter a start block (an index block for indexed allocation).</li>
 <li>Tick <b>Predict results</b> to be asked for your answer before every operation runs. Your answers are then marked.</li>
-<li>Press <b>Create</b>. Each step plays on the disk map. Use <b>Pause</b>, <b>Back</b> and <b>Next</b> to go one step at a time.</li>
+<li>Press <b>Create</b>, then <b>Next</b> to go through the steps and <b>Back</b> to return. To let the steps run by themselves, press <b>Play</b> and choose a speed.</li>
 <li>Click any block to see which bytes it holds and where its pointer leads. Clicking also selects that file and draws its links.</li>
 <li>Or work directly on the disk: click or tap a free block to create the file there, or a used block to read, grow or delete its file. You can also drag the new file onto a block.</li>
 <li>Move the size slider to see where the new file would go, and the byte slider to see which block holds a byte.</li>
 <li>Tick <b>Trace reads yourself</b>, then read a file. Click the blocks in the order the file system must read them.</li>
 <li>Use <b>Read all</b>, <b>Read byte</b>, <b>Grow</b> and <b>Delete</b> in the same way.</li>
-<li>Switch between one method and <b>Compare all</b> at any time. The comparison table below the disk covers all three.</li>
+<li>Switch between <b>Compare all</b> and one method at any time. With one method open, the other tabs still show their results, and the comparison table below the disk covers all three.</li>
 <li>Read <b>Worked calculation</b> to see each formula with the selected file’s numbers in it.</li>
 <li>Click any line in <b>Operation history</b> to look at that moment again. <b>Undo</b> reverses any change, including clearing the disks. Your work is kept in this browser if you refresh the page.</li>
 </ol>
@@ -73,6 +74,15 @@
 <ol>
 <li><a href="simulation.html?load=tc1">Load test case 1</a> and note the linked accesses for <code>read A 1800</code>.</li>
 <li>Set <b>Linked pointers kept in</b> to FAT in memory and press <b>Apply</b>. Compare the accesses, the blocks used and the overhead.</li>
+</ol>
+
+<h2>Guided Challenge</h2>
+<ol>
+<li>In the simulation, open <b>Guided Challenge</b>, choose a level and press <b>Start challenge</b>. Each level has three questions.</li>
+<li>Look at the disk, choose your answer and press <b>Check answer</b>. The operation runs only after you answer.</li>
+<li>Read the explanation, then press <b>Next</b> under the disk to step through the operation and see why.</li>
+<li>A right answer gives 10 points, or 5 if you used the hint. A wrong answer takes away 2.</li>
+<li>Press <b>Close challenge</b> to go back to your own disk.</li>
 </ol>
 
 <h2>Lab record</h2>

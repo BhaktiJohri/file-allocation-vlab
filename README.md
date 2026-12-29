@@ -37,7 +37,7 @@ This compares the simulator with hand-calculated values for five test cases, the
 | `posttest.html` | Five-question self-check after the experiment |
 | `validation.html` | Runs all the checks live in the browser |
 | `assignment.html` | Six written questions with answers |
-| `references.html`, `feedback.html` | Sources, rating and bug reports |
+| `references.html`, `contributors.html`, `feedback.html` | Sources, authors, rating and feedback |
 
 ## Source code
 
@@ -50,14 +50,16 @@ This compares the simulator with hand-calculated values for five test cases, the
 | `js/quiz.js` | Shows and marks both quizzes |
 | `js/layout.js` | Header, section list and footer for every page |
 | `data/scenarios.js` | Ready-made workloads, including the five test cases |
+| `data/challenges.js` | Guided Challenge questions, answers and hints |
 | `data/pretest.js`, `data/posttest.js` | Quiz questions, answers and explanations |
 | `tests/checks.js`, `tests/run-tests.js` | Automated checks, shared with the Validation Tool |
+| `tests/challenge-checks.js` | Works out every challenge answer again with the engine |
 | `docs/` | Project report |
 
 ## Simulator features
 
 - Create, grow, read, delete and compact files on three disks at once, one step at a time
-- Guided challenge mode with beginner, intermediate and advanced tasks, hints, points and streaks
+- Guided Challenge at three levels: predict a result, then watch the operation run to see why, with hints and points
 - Choose the hole-fitting rule, the free-block rule, or your own start block
 - Keep linked pointers in each block or in a FAT held in memory
 - Predict each result before it runs, and have the prediction marked
@@ -74,4 +76,4 @@ One block read is one access. Head movement is reported separately. Moving a blo
 
 ## Saved work
 
-The simulator keeps your current workload in the browser's local storage, so a refresh does not lose it. Nothing is sent anywhere.
+The simulator keeps your current workload in the browser's local storage, so a refresh does not lose it. Nothing is sent anywhere, unless you choose to post feedback on GitHub.
